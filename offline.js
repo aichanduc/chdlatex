@@ -1,11 +1,11 @@
 // Offline shell + same-origin engine artifacts already used. No file, key,
 // document export, Google requests or browser-storage project data is cached.
-const shell='chdtex-shell-v040', runtime='chdtex-runtime-v031';
+const shell='chdtex-shell-v041', runtime='chdtex-runtime-v031';
 const scope=new URL(self.registration.scope);
 const base=scope.pathname;
 const staticPaths=[
  './','./index.html','./app.mjs','./style.css','./mark.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png',
- './packages/tkz-linknodes.sty','./modules/project.mjs','./modules/samples.mjs','./modules/shelf.mjs','./modules/latex-library.mjs','./modules/latex-input.mjs',
+ './packages/tkz-linknodes.sty','./modules/sidebar.mjs','./modules/project.mjs','./modules/samples.mjs','./modules/shelf.mjs','./modules/latex-library.mjs','./modules/latex-input.mjs',
  './modules/tikz-studio.mjs','./modules/tikz-studio.css','./modules/packs.mjs','./modules/engine.mjs','./modules/desktop.mjs','./modules/pdfsync.mjs','./modules/synctex.mjs'
 ];
 self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(shell);await c.addAll(staticPaths.map(path=>new Request(new URL(path,scope),{cache:'reload'})));await self.skipWaiting();})()));

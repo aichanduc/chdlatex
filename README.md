@@ -2,9 +2,11 @@
 Xưởng LaTeX & TikZ tiếng Việt, chạy trong trình duyệt. [Mở ChdTex](https://aichanduc.github.io/chdlatex/).
 
 - **Soạn LaTeX:** dán văn bản TeX, một hình TikZ hoặc lệnh vẽ rời, rồi nhấn **Biên dịch PDF**. ChdTex bọc mã lúc biên dịch; tài liệu đã có `\documentclass` được giữ nguyên. Dùng **Hiện mã đầy đủ** khi muốn ghi phần khai báo vào tệp. Có quản lý nhiều tệp, nhật ký lỗi, dừng biên dịch và SyncTeX để đi giữa PDF và mã.
-- **Mẫu & Đoạn mã:** tìm mẫu tài liệu, công thức, bảng, hình và sơ đồ. Xem mã trước khi mở; lưu mẫu riêng. **Học LaTeX** cho thử ví dụ và ghép phân số, căn, hệ phương trình, ma trận, bảng, danh sách từ biểu mẫu.
+- **Mẫu & Đoạn mã:** tìm mẫu tài liệu, công thức, bảng, hình và sơ đồ. Có mẫu sổ tay A4 lấy cảm hứng từ cấu trúc MAIN3 và mẫu PDF TikZ cắt sát hình. Xem mã trước khi mở; lưu mẫu riêng. **Học LaTeX** cho thử ví dụ và ghép phân số, căn, hệ phương trình, ma trận, bảng, danh sách từ biểu mẫu.
 - **Hình học & TikZ:** dựng, chỉnh và ghép nhiều lớp hình, nhập tham số đồ thị, xoay hình chiếu không gian và xuất TikZ, SVG, JSON. Có thể chèn TikZ vào dự án đang mở. Đây là trình dựng dựa trên mẫu, không phải hệ hình học ràng buộc hay trình phân tích TikZ nhập vào. Đồ thị xem trước và mã xuất dùng đường mẫu số; cần rà lại miền, cận và các điểm đặc biệt.
 - **Lưu & xuất:** dữ liệu dự án và gói riêng ở trình duyệt. Tải ZIP/JSON để giữ bản sao. Bản ZIP dành cho TeX trên máy có hướng dẫn; ChdTex không tự cài hay chạy chương trình bên ngoài.
+
+Bấm nút **Menu công cụ** để thu/mở cột trái. Trên điện thoại, chọn mục hoặc bấm vùng tối để đóng menu.
 
 ## Gói LaTeX
 Bộ máy TeX Live/pdfLaTeX có các gói chuẩn như TikZ, PGFPlots, amsmath, tkz-euclide, tkz-tab, diagbox và font VnTeX. Bản `tkz-linknodes` của Alain Matthes lấy nguyên từ [CTAN](https://ctan.org/pkg/tkz-linknodes); [toàn bộ ZIP gốc](https://aichanduc.github.io/chdlatex/packages/ctan-tkz-linknodes.zip) có mã và thông báo LPPL. [PGFPlots](https://ctan.org/pkg/pgfplots) có [mã nguồn và giấy phép tại dự án gốc](https://github.com/pgf-tikz/pgfplots). [Diagbox](https://ctan.org/pkg/diagbox) hỗ trợ lệnh `\slashbox` và `\backslashbox`; ChdTex có một tệp nối nhỏ cho tài liệu cũ gọi `\usepackage{slashbox}`, không phải bản slashbox gốc.

@@ -4,10 +4,12 @@ const {default:p}=await import(process.env.CHDTEX_PUPPETEER||'puppeteer-core');
 const base=process.env.CHDTEX_URL||'http://127.0.0.1:8764/';
 const b=await p.launch({executablePath:process.env.CHROMIUM_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 const page=await b.newPage(), errors=[],posts=[];
+await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
 page.on('pageerror',e=>errors.push(e.message));
 page.on('request',r=>{if(r.method()!=='GET'&&r.method()!=='HEAD')posts.push({url:r.url(),method:r.method()})});
 page.on('dialog',d=>d.accept());
-const visit=async name=>{await page.click('[data-page='+name+']');await page.waitForSelector('#'+name,{visible:true})};
+const opened=()=>page.$eval('#navToggle',e=>e.getAttribute('aria-expanded')==='true');
+const visit=async name=>{if(!await opened())await page.click('#navToggle');await page.click('[data-page='+name+']');await page.waitForSelector('#'+name,{visible:true})};
 const fill=async source=>page.$eval('#source',(e,value)=>{e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}))},source);
 const getSource=()=>page.$eval('#source',e=>e.value);
 const pick=async(s,v)=>page.select(s,v);
@@ -24,7 +26,12 @@ try{
  await page.setViewport({width:1440,height:980});await page.goto(base,{waitUntil:'networkidle0'});
  assert.equal(await page.$$eval('nav [data-page]',x=>x.length),6);
  assert.equal(await page.$('#matrix,#bank,#variants,#omr'),null);
- await visit('templates');assert.ok(await page.$$eval('#shelfList article',x=>x.length>=18));
+ assert.ok(await opened());
+ await page.click('#navToggle');await page.waitForFunction(()=>document.querySelector('#sidebar').inert);
+ await page.reload({waitUntil:'networkidle0'});assert.equal(await opened(),false);
+ await page.waitForFunction(()=>document.querySelector('#work').getBoundingClientRect().left===0);
+ await page.click('#navToggle');assert.ok(await opened());
+ await visit('templates');assert.ok(await page.$$eval('#shelfList article',x=>x.length>=21));
  await page.$eval('#shelfSearch',e=>{e.value='parabol';e.dispatchEvent(new Event('input'))});assert.equal(await page.$$eval('#shelfList article',x=>x.length),1);
  await visit('learn');await pick('#buildKind','matrix');await page.click('#buildInsert');await page.waitForSelector('#editor',{visible:true});
  assert.match(await getSource(),/\\begin\{pmatrix\}/);
@@ -76,7 +83,28 @@ Một câu hỏi với gói của thầy.
 \end{ex}`);
   await compile();assert.doesNotMatch(await page.$eval('#status',e=>e.textContent),/tối giản/);
  }
- await page.setViewport({width:393,height:850});await visit('figures');await page.waitForSelector('#studio-root svg',{visible:true});
+ await visit('templates');
+ async function openTemplate(query){
+  await page.$eval('#shelfSearch',(e,query)=>{e.value=query;e.dispatchEvent(new Event('input'))},query);
+  await page.waitForFunction(()=>document.querySelectorAll('#shelfList article').length===1);
+  await page.click('#shelfList article button');
+  await page.waitForSelector('#editor',{visible:true});
+ }
+ await openTemplate('MAIN3');
+ assert.match(await getSource(),/documentclass.*book/);await compile();
+ await visit('templates');await openTemplate('cắt sát lề');
+ assert.match(await getSource(),/documentclass.*standalone/);
+ const cropped=await compile();
+ if(process.env.CHDTEX_CROP_PDF)await writeFile(process.env.CHDTEX_CROP_PDF,cropped);
+ await page.setViewport({width:393,height:850});
+ await page.waitForFunction(()=>document.documentElement.dataset.rail==='closed');
+ assert.equal(await opened(),false);
+ await page.click('#navToggle');assert.ok(await opened());
+ assert.ok(await page.$eval('#workPages',e=>e.inert));
+ await page.keyboard.press('Escape');assert.equal(await opened(),false);
+ assert.equal(await page.evaluate(()=>document.activeElement.id),'navToggle');
+ await page.click('#navToggle');await page.click('#navShade',{offset:{x:370,y:44}});assert.equal(await opened(),false);
+ await visit('figures');assert.equal(await opened(),false);await page.waitForSelector('#studio-root svg',{visible:true});
  const width=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}));
  assert.ok(width.scroll<=width.viewport+2,JSON.stringify(width));
  assert.deepEqual(errors,[]);assert.deepEqual(posts,[]);

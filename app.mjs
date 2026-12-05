@@ -1,7 +1,8 @@
+import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
-import {sampleBody,snippets,lessons,recipeFields,makeRecipe} from './modules/latex-library.mjs?v=0.4.0';
+import {sampleBody,snippets,lessons,recipeFields,makeRecipe} from './modules/latex-library.mjs?v=0.4.1';
 import {prepareLatex} from './modules/latex-input.mjs?v=0.4.0';
-import {readShelf,starters} from './modules/shelf.mjs?v=0.4.0';
+import {readShelf,starters} from './modules/shelf.mjs?v=0.4.1';
 import {chdExam} from './modules/samples.mjs?v=0.4.0';
 import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
@@ -73,9 +74,12 @@ function commandIndex(tex,pattern){
 }
 function insertBody(s,{tikz=false}={}){
  let value=files[main];
- if(tikz&&!packageDependencies(value).includes('tikz')){
+ const dependencies=packageDependencies(value), required=[];
+ if(tikz&&!dependencies.includes('tikz')&&!/(?:^|\n)\s*\\documentclass\s*\[[^\]]*\btikz\b[^\]]*\]\s*\{standalone\}/.test(value))required.push('tikz');
+ if(/\\tkzTab(?:Init|Line|Var)\b/.test(s)&&!dependencies.some(p=>p==='tkz-tab'||p==='tkz-tab-vn'))required.push('tkz-tab');
+ if(required.length){
   const begin=commandIndex(value,/\\begin\s*\{document\}/);
-  if(begin>=0)value=value.slice(0,begin)+'\\usepackage{tikz}\n'+value.slice(begin);
+  if(begin>=0)value=value.slice(0,begin)+'\\usepackage{'+required.join(',')+'}\n'+value.slice(begin);
  }
  const end=commandIndex(value,/\\end\s*\{document\}/);
  const at=end<0?value.length:end;
@@ -270,7 +274,7 @@ function recipeUi(){
 $('buildKind').onchange=recipeUi;recipeUi();
 $('buildInsert').onclick=()=>insertBody(currentRecipe);
 $('buildCopy').onclick=async()=>{try{await navigator.clipboard.writeText(currentRecipe);toast('Đã sao chép mã.')}catch{$('buildCode').focus();toast('Hãy bôi đen và sao chép mã trong khung.')}};
-sync();route();window.addEventListener('hashchange',route);
+mountSidebar();sync();route();window.addEventListener('hashchange',route);
 const startingRevision=revision;
 const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g,l])=>{
  if(g&&!Object.keys(pack).length)pack=Object.assign(Object.create(null),g);
@@ -278,4 +282,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.4.0').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.4.1').catch(()=>{});

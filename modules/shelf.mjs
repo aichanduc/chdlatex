@@ -1,5 +1,5 @@
 import {LIMIT,backup,restore} from './project.mjs';
-import {libraryProjects,librarySnippets} from './latex-library.mjs?v=0.4.0';
+import {libraryProjects,librarySnippets} from './latex-library.mjs?v=0.4.1';
 export const starters=[
  ...libraryProjects.map(([id,name,description,code])=>({id:'std-p-'+id,kind:'project',name,description,code,value:backup({'main.tex':code},'main.tex')})),
  ...librarySnippets.map(([id,name,description,value])=>({id:'std-s-'+id,kind:'snippet',name,description,value}))

@@ -72,6 +72,14 @@ Nếu tam giác $ABC$ vuông tại $A$ thì $BC^2=AB^2+AC^2$.
   =\left[\frac{x^3}{3}\right]_0^1
   =\frac13.
 \]`,
+ variation:t`\begin{center}
+\begin{tikzpicture}
+  \tkzTabInit[lgt=1.1,espcl=2]{$x$/1,$f'(x)$/1,$f(x)$/2}
+    {$-\infty$,$0$,$+\infty$}
+  \tkzTabLine{,-,0,+,}
+  \tkzTabVar{+/$+\infty$,-/$0$,+/$+\infty$}
+\end{tikzpicture}
+\end{center}`,
  timeline:t`\begin{center}
 \begin{tikzpicture}[>=stealth]
   \draw[->,thick] (0,0)--(8,0);
@@ -126,6 +134,77 @@ const handout=t`\section*{Một trang công thức}
 `+snippets.vectors+t`
 \subsection*{Giải tích}
 `+snippets.integral;
+// Original ChdTex book template inspired by MAIN3's separation of class,
+// layout, maths, drawing and document content. Uses standard public packages.
+export const mathBook=t`% CHDTEX / SỔ TAY TOÁN A4
+% 01. Kiểu tài liệu và cách đánh số
+\documentclass[12pt,a4paper,oneside]{book}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{1}
+
+% 02. Tiếng Việt, lề, đầu và chân trang
+\usepackage[T5]{fontenc}
+\usepackage[margin=20mm,headheight=16pt]{geometry}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Sổ tay Toán}
+\rhead{\small ChdTex}
+\cfoot{\thepage}
+
+% 03. Công thức, bảng và hình vẽ
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs}
+\usepackage{tikz,pgfplots,tkz-tab}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,calc,angles,quotes,positioning}
+
+% 04. Tên và nội dung tài liệu: sửa từ đây
+\newcommand{\ChdTenSach}{Sổ tay ôn tập Toán}
+\newcommand{\ChdTacGia}{Tên người soạn}
+\begin{document}
+\title{\ChdTenSach}
+\author{\ChdTacGia}
+\date{}
+\maketitle
+\renewcommand{\contentsname}{Mục lục}
+\tableofcontents
+
+\chapter{Hàm số và đồ thị}
+\section{Đọc bảng biến thiên}
+Xét hàm số $f(x)=x^2$. Vì $f'(x)=2x$, hàm số nghịch biến trên
+$(-\infty;0)$ và đồng biến trên $(0;+\infty)$.
+
+`+snippets.variation+t`
+\section{Đối chiếu với đồ thị}
+\begin{center}
+\begin{tikzpicture}
+  \begin{axis}[axis lines=middle,width=8cm,height=5.5cm,xlabel={$x$},ylabel={$y$},
+               domain=-2:2, samples=65]
+    \addplot[teal,very thick] {x^2};
+  \end{axis}
+\end{tikzpicture}
+\end{center}
+\textbf{Tự kiểm tra.} Đồ thị $y=x^2+1$ có đỉnh ở đâu?
+\end{document}
+`;
+export const croppedTikz=t`% PDF cắt sát hình. Thay phần tikzpicture bằng hình của bạn.
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[T5]{fontenc}
+\usetikzlibrary{calc}
+\begin{document}
+\begin{tikzpicture}
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (3.4,0);
+  \coordinate (C) at (1.3,2.4);
+  \coordinate (M) at ($(A)!0.5!(B)$);
+  \draw[teal,thick,fill=teal!8] (A)--(B)--(C)--cycle;
+  \draw[dashed] (C)--(M);
+  \foreach \p/\pos in {A/below left,B/below right,C/above,M/below}
+    \fill (\p) circle (1.3pt) node[\pos] {$\p$};
+\end{tikzpicture}
+\end{document}
+`;
 const labels={
  formula:['Phân số, căn và giới hạn','Nhập công thức toán trên một dòng tách riêng.'],
  aligned:['Hệ phương trình','Dùng cases để xếp các phương trình dưới một dấu ngoặc.'],
@@ -138,9 +217,12 @@ const labels={
  triangle:['Tam giác và trung tuyến','Một mẫu TikZ có tọa độ, tên đỉnh và nét đứt.'],
  piecewise:['Hàm số từng đoạn','Đặt biểu thức và điều kiện tương ứng cạnh nhau.'],
  integral:['Tích phân có cận','Trình bày các bước tính một tích phân đơn giản.'],
+ variation:['Bảng biến thiên TikZ','Bảng dấu đạo hàm và biến thiên của hàm y=x²; dùng tkz-tab.'],
  timeline:['Sơ đồ ba bước','Dùng TikZ để vẽ các mốc trên một mũi tên.']
 };
 export const libraryProjects=[
+ ['mathbook','Sổ tay Toán A4 kiểu MAIN3','Mẫu sách chia rõ phần khai báo, lề, đầu trang, ký hiệu Toán, mục lục, bảng biến thiên và đồ thị.',mathBook],
+ ['cropped','Hình TikZ cắt sát lề','Mẫu standalone để tải PDF cắt sát hình, thay vì để cả trang A4.',croppedTikz],
  ['blank','Tài liệu trắng A4','Tệp hoàn chỉnh, có lề và cấu hình tiếng Việt.',blank],
  ['lesson','Bài giảng có đồ thị','Mẫu chia mục: quan sát, giải thích và tự luyện.',lesson],
  ['worksheet','Phiếu học tập hình học','Có hình minh họa, dòng họ tên và bài tự luyện.',worksheet],
