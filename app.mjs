@@ -87,7 +87,7 @@ async function compileNow(){
  compiling=true;abortController=new AbortController();const signal=abortController.signal,rev=revision,entry=main,fs={...files};
  $('compile').textContent='■ Dừng biên dịch';$('log').textContent='';$('jumpError').hidden=true;errorLine=0;errorPath=null;$('logbox').open=false;setStatus('Đang khởi tạo bộ TeX… lần đầu có thể chậm hơn.');
  try{
-  const {compile}=await import('./modules/engine.mjs');
+  const {compile}=await import('./modules/engine.mjs?v=0.3.1');
   if(signal.aborted)throw new DOMException('Đã dừng','AbortError');
   const result=await compile(fs,entry,{engine:$('engine').value,packageFiles:{...pack},onStatus:m=>{if(!signal.aborted)setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
   syncResult={pdf:result.pdf,syncTeX:result.syncTeX,paths:Object.keys(fs)};pdf(result.pdf,entry,rev);$('log').textContent=result.log||'Biên dịch thành công.';
@@ -172,7 +172,7 @@ $('generate').onclick=()=>{
  const head=box('Tải cả bộ');const batchStatus=text('p','');batchStatus.setAttribute('role','status');let batchAbort;const batch=btn('Biên dịch cả bộ PDF',async()=>{
  if(batchAbort){batchAbort.abort();return}
  const frozenPack={...pack}, controller=new AbortController();batchAbort=controller;batch.textContent='Dừng biên dịch cả bộ';$('generate').disabled=true;const outputs=Object.create(null);let bytes=0;
- try{const {compile}=await import('./modules/engine.mjs');for(let i=0;i<variants.length;i++){const v=variants[i];batchStatus.textContent='Đang biên dịch mã '+v.code+' ('+(i+1)+'/'+variants.length+')…';
+ try{const {compile}=await import('./modules/engine.mjs?v=0.3.1');for(let i=0;i<variants.length;i++){const v=variants[i];batchStatus.textContent='Đang biên dịch mã '+v.code+' ('+(i+1)+'/'+variants.length+')…';
  const result=await compile({...snapshot,[snapshotMain]:v.tex},snapshotMain,{engine:'pdflatex',packageFiles:frozenPack,signal:controller.signal});
  bytes+=result.pdf.byteLength;if(bytes>100*1024*1024)throw Error('Bộ PDF vượt 100 MB. Hãy giảm số mã.'); outputs['de-'+v.code+'.pdf']=result.pdf;}
  download(zip(outputs),'chdtex-bo-de-pdf.zip');batchStatus.textContent='Đã tạo '+variants.length+' bản PDF. Hãy mở kiểm tra trước khi in.';
@@ -335,4 +335,4 @@ const startingRevision=revision;
 Promise.all([load('project'),load('bank'),load('pack'),load('shelf'),load('matrixQuota')]).then(([p,b,g,l,q])=>{if(p?.files&&typeof p.files[p.main]==='string'&&revision===startingRevision&&!compiling){files=Object.assign(Object.create(null),p.files);main=active=p.main;sync()}
 if(Array.isArray(b)&&!bank.length)bank=b;if(g&&!Object.keys(pack).length)pack=Object.assign(Object.create(null),g);if(Array.isArray(l)&&!shelf.length)shelf=l;if(q&&!Object.keys(matrixQuota).length)matrixQuota=q;route()}).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
 
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.3.1').catch(()=>{});

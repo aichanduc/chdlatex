@@ -1,6 +1,6 @@
 // Offline shell + same-origin engine artifacts already used. No file, key,
 // document export, Google requests or browser-storage project data is cached.
-const shell='chdtex-shell-v030', runtime='chdtex-runtime-v030';
+const shell='chdtex-shell-v031', runtime='chdtex-runtime-v031';
 const scope=new URL(self.registration.scope);
 const base=scope.pathname;
 const staticPaths=[
@@ -10,7 +10,7 @@ const staticPaths=[
  './modules/packs.mjs','./modules/engine.mjs','./modules/ocr.mjs','./modules/drive.mjs','./modules/ai.mjs','./modules/desktop.mjs',
  './modules/slides.mjs','./modules/converter.mjs','./modules/pdfsync.mjs','./modules/synctex.mjs'
 ];
-self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(shell);await c.addAll(staticPaths);await self.skipWaiting();})()));
+self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(shell);await c.addAll(staticPaths.map(path=>new Request(new URL(path,scope),{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate', e=>e.waitUntil((async()=>{
  const keys=await caches.keys();await Promise.all(keys.filter(k=>/^chdtex-(shell|runtime)-v/.test(k)&&k!==shell&&k!==runtime).map(k=>caches.delete(k)));
  await self.clients.claim();
