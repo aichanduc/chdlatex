@@ -69,3 +69,9 @@ Vào **Gói LaTeX** → **Thêm .sty / .cls / ZIP**. Các tệp được lưu tr
 - **Không mạng:** trình duyệt hỗ trợ Service Worker có thể giữ giao diện và bộ máy đã tải. Lần đầu biên dịch/OCR hoặc cần gói mới vẫn cần mạng; không phải toàn bộ TeX Live đã được tải về.
 
 Các tính năng thử nghiệm không áp dụng trực tiếp cho chấm thi chính thức. Luôn duyệt phiếu, khóa đáp án, bản xuất học sinh và PDF trước khi dùng.
+
+### Đề có tệp thân riêng và chấm lại bộ cũ
+
+Thanh **Tệp câu hỏi** độc lập với **Tệp chính** dùng để biên dịch. Ví dụ, đặt `main.tex` chứa phần khai báo và gọi `\input{than-de}`, còn `than-de.tex` chỉ chứa các câu. Khi đó ma trận, trộn và xuất câu hỏi có thể làm việc trên thân đề. Nếu chỉ có một thân đề được gọi trực tiếp, ChdTex tự chọn; nếu có nhiều tệp, chọn tệp cần phân tích. Ghép ZIP/PDF cả bộ chỉ hỗ trợ trường hợp xác định được một nguồn câu hỏi duy nhất; không khai triển macro hoặc tự gộp nhiều nguồn.
+
+Chấm ảnh và chấm CSV dùng cùng khóa người chấm đã chọn. Có thể mở khóa CSV từ trang Phiếu trả lời, từ từng mã ở trang Trộn mã đề hoặc từ ZIP mã đề. Kiểm tra tên tệp khóa và mã đề trước khi chấm: nhiều đợt khác nhau có cùng mã 101.

@@ -64,19 +64,112 @@ export function normalizeKeySets(input) {
 }
 export function parseSheetKeys(source){
  const [head,...rows]=parseResponseCSV(source);
- const cols=['Mã đề','Dạng','Câu trong phần','Đáp án'];
- if(!head||head.length!==4||!head.every((h,i)=>h.trim()===cols[i]))throw Error('Không đúng mẫu “Khóa đáp án CSV” của phiếu ChdTex.');
+ const sheet=['Mã đề','Dạng','Câu trong phần','Đáp án'], variant=['Mã đề','Câu','Câu trong phần','Dạng','ID','Đáp án'];
+ const matches=cols=>head?.length===cols.length&&head.every((h,i)=>h.normalize('NFC').trim()===cols[i]);
+ const long=matches(variant);
+ if(!long&&!matches(sheet))throw Error('Không đúng mẫu khóa ChdTex: dùng CSV của phiếu hoặc chdtex-dapan.csv đã giải nén từ ZIP mã đề.');
  if(!rows.length)throw Error('Tệp chưa có dòng đáp án.');
- const out=new Map(), seen=new Map();
+ const out=new Map(), seen=new Map(), numbers=new Map();
  for(const [i,row] of rows.entries()){
-  const [rawCode,type,no,answer]=row, code=parseCode(rawCode), partNumber=Number(no);
-  if(row.length!==4||!code||!types.includes(type)||!Number.isInteger(partNumber)||partNumber<1||partNumber>LIMITS[type])throw Error('Dòng '+(i+2)+' trong khóa đáp án không hợp lệ.');
-  if(!out.has(code)){out.set(code,[]);seen.set(code,new Set());}
+  const code=parseCode(row[0]),type=row[long?3:1]?.trim(),no=row[2],partNumber=Number(no),answer=row[long?5:3];
+  const number=long?Number(row[1]):undefined, supported=types.includes(type)||(long&&type==='TL');
+  if(row.length!==(long?6:4)||!code||!supported||!/^\d+$/u.test(no?.trim()??'')||!Number.isSafeInteger(partNumber)||partNumber<1||partNumber>(LIMITS[type]??2000)||(long&&(!/^\d+$/u.test(row[1].trim())||!Number.isSafeInteger(number)||number<1)))throw Error('Dòng '+(i+2)+' trong khóa đáp án không hợp lệ.');
+  if(!out.has(code)){out.set(code,[]);seen.set(code,new Set());numbers.set(code,new Set());}
   const id=type+partNumber;
   if(seen.get(code).has(id))throw Error('Dòng '+(i+2)+' bị trùng câu '+id+' của mã '+code+'.');
-  seen.get(code).add(id);out.get(code).push({type,partNumber,answer:answer.trim()});
+  if(long&&numbers.get(code).has(number))throw Error('Dòng '+(i+2)+' bị trùng số câu '+number+' của mã '+code+'.');
+  seen.get(code).add(id);if(long)numbers.get(code).add(number);
+  // Essay rows in the six-column export are not machine-graded.
+  if(type!=='TL')out.get(code).push({type,partNumber,answer:answer.trim()});
+ }
+ for(const [code,keys] of out){
+  if(!keys.length)throw Error('Mã '+code+' không có câu nào chấm được bằng phiếu.');
+  for(const type of types){
+   const group=keys.filter(k=>k.type===type);
+   if(group.some(k=>k.partNumber>group.length))throw Error('Khóa mã '+code+' thiếu số thứ tự trong phần '+type+'.');
+  }
  }
  return out;
+}
+export function mergeKeyArchives(inputs){
+ const all=new Map(), owners=new Map();
+ if(!inputs.length)throw Error('Chưa chọn tệp khóa.');
+ for(const {name,source} of inputs){
+  let parsed;
+  try{parsed=parseSheetKeys(source)}catch(error){throw Error(name+': '+error.message)}
+  for(const [code,keys] of parsed){
+   if(all.has(code))throw Error('Mã '+code+' bị trùng giữa '+owners.get(code)+' và '+name+'. Chỉ mở khóa của một đợt đề.');
+   all.set(code,keys);owners.set(code,name);
+  }
+ }
+ return all;
+}
+function keyFingerprint(sets){
+ let hash=2166136261;
+ const ordered=[...sets.keys()].sort().map(code=>[code,[...sets.get(code)].sort((a,b)=>a.type.localeCompare(b.type)||a.partNumber-b.partNumber).map(r=>[r.type,r.partNumber,r.answer??''])]);
+ for(const ch of JSON.stringify(ordered))hash=Math.imul(hash^ch.codePointAt(0),16777619);
+ return (hash>>>0).toString(16).toUpperCase().padStart(8,'0');
+}
+const noKeyMessage='Chưa chọn nguồn khóa. Mở CSV đúng đợt đề hoặc xác nhận dùng bộ đang soạn.';
+export function createKeySource(){
+ let state=Object.freeze({mode:'none',label:'Chưa chọn nguồn khóa',version:0,codes:Object.freeze([])}), keys=new Map();
+ const subscribers=new Set();
+ const update=(mode,label,sets=new Map())=>{
+  keys=new Map([...sets].map(([code,rows])=>[code,Object.freeze(rows.map(r=>Object.freeze({...r})))]));
+  state=Object.freeze({mode,label,version:state.version+1,codes:Object.freeze([...keys.keys()]),fingerprint:keys.size?keyFingerprint(keys):''});
+  for(const f of subscribers)f(state);
+  return state;
+ };
+ return {
+  state:()=>state,
+  keys:()=>{if(!keys.size)throw Error(noKeyMessage);return new Map(keys);},
+  subscribe:f=>{subscribers.add(f);f(state);return ()=>subscribers.delete(f);},
+  chooseCurrent(input){
+   const next=normalizeKeySets(input);
+   for(const [code,rows] of next)if(!rows.some(r=>types.includes(r.type)))next.delete(code);
+   if(!next.size)throw Error('Đề đang soạn chưa có khóa trắc nghiệm để chấm.');
+   return update('current','Đề đang soạn / bộ mã vừa trộn',next);
+  },
+  invalidateCurrent(){if(state.mode==='current')update('none','Đề đang soạn hoặc bộ mã đã đổi. Hãy chọn lại khóa.');},
+  async loadArchives(files){
+   const ticket=update('loading','Đang đọc khóa đã lưu…').version;
+   try{
+    if(files.length>20||files.reduce((n,f)=>n+f.size,0)>3_000_000)throw Error('Chọn tối đa 20 tệp, tổng dung lượng không quá 3 MB.');
+    const inputs=await Promise.all(Array.from(files,async file=>({name:file.name,source:await file.text()})));
+    if(ticket!==state.version)return false;
+    const sets=mergeKeyArchives(inputs);
+    update('archive','Tệp đã mở: '+inputs.map(x=>x.name).join(', '),sets);
+    return true;
+   }catch(error){
+    if(ticket!==state.version)return false;
+    update('none','Không nạp được khóa. Hãy chọn lại nguồn.');
+    throw error;
+   }
+  }
+ };
+}
+export const sharedKeySource=createKeySource();
+export const invalidateCurrentKeySource=()=>sharedKeySource.invalidateCurrent();
+export function describeKeySource(state){
+ const codes=state.codes.length?' · Mã: '+state.codes.slice(0,16).join(', ')+(state.codes.length>16?'…':''):'';
+ return 'Nguồn khóa: '+state.label+codes+(state.fingerprint?' · Dấu khóa: '+state.fingerprint:'');
+}
+export function mountKeySourcePicker(element,{getKeys,keySource=sharedKeySource,onChange}={}){
+ element.innerHTML='<p data-key-status role="status"></p><div class="chs-actions"><button type="button" data-key-current>Dùng khóa đang soạn</button><button type="button" data-key-load>Mở khóa đã tải (CSV)</button><input type="file" accept=".csv,text/csv" multiple data-key-pick hidden aria-label="Tệp khóa đáp án CSV"><span role="status" data-key-notice></span></div>';
+ const q=s=>element.querySelector(s),picker=q('[data-key-pick]'),notice=q('[data-key-notice]');
+ keySource.subscribe(state=>{
+  q('[data-key-status]').textContent=describeKeySource(state);notice.textContent='';
+  q('[data-key-current]').setAttribute('aria-pressed',String(state.mode==='current'));
+  onChange?.(state);
+ });
+ q('[data-key-current]').onclick=()=>{
+  try{keySource.chooseCurrent(getKeys());}catch(error){notice.textContent=error.message;}
+ };
+ q('[data-key-load]').onclick=()=>picker.click();
+ picker.onchange=async()=>{
+  const files=[...picker.files];picker.value='';if(!files.length)return;
+  try{await keySource.loadArchives(files);}catch(error){notice.textContent=error.message;}
+ };
 }
 const normTN=x=>String(x??'').trim().toUpperCase();
 function normDS(x){
@@ -156,17 +249,18 @@ export function gradeSheetCSV(source,keys,counts){
  return data.map((row,pos)=>{
   const answers=Object.fromEntries(columns.map((h,i)=>[h,row[indexes[i]]??'']));
   const rawCode=parseCode(answers.code);
-  const code=rawCode||(sets.size===1?[...sets.keys()][0]:'');
+  const code=rawCode;
   const record={line:pos+2, name:answers.name,student_id:answers.student_id,className:answers.class,code};
   if(row.length!==header.length)return {...record,total:null,notes:['Số ô khác tiêu đề. Kiểm tra dấu phân tách và ngoặc kép.']};
-  if(!sets.has(code))return {...record,total:null,notes:['Thiếu hoặc không nhận diện được mã đề.']};
+  if(!code)return {...record,total:null,notes:['Thiếu mã đề; điền đúng mã trên phiếu (Gốc nếu dùng đề gốc).']};
+  if(!sets.has(code))return {...record,total:null,notes:['Mã đề không có trong nguồn khóa đã chọn.']};
   try{return {...record,...gradesOf(sets.get(code),answers,c)}}
   catch(e){return {...record,total:null,notes:[e.message]}}
  });
 }
 const score=n=>n===null||n===undefined?'':(n/100).toFixed(2);
-const resultCSV=records=>sheetCSV([['name','student_id','class','code','TN','DS','TLN','total','notes'],
- ...records.map(r=>[r.name,r.student_id,r.className,r.code,score(r.points?.tn),score(r.points?.ds),score(r.points?.tln),score(r.total),r.notes.join(' · ')])]);
+const resultCSV=(records,keyLabel)=>sheetCSV([['name','student_id','class','code','TN','DS','TLN','total','notes','key_source'],
+ ...records.map(r=>[r.name,r.student_id,r.className,r.code,score(r.points?.tn),score(r.points?.ds),score(r.points?.tln),score(r.total),r.notes.join(' · '),keyLabel])]);
 
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const indexed=(n,f)=>Array.from({length:n},(_,i)=>f(i+1)).join('');
@@ -179,38 +273,36 @@ export function sheetHTML(counts,{title='PHIẾU TRẢ LỜI',school='',subject=
  const third=c.TLN?'<section class="chs-part"><h3><span>III</span> Trả lời ngắn</h3><p>Ghi đáp án vào dòng trống, kể cả dấu âm hoặc dấu thập phân nếu có.</p><div class="chs-tln-grid">'+indexed(c.TLN,i=>'<div class="chs-tln"><b>Câu '+i+'</b><span></span></div>')+'</div></section>':'';
  return '<article class="chs-paper" aria-label="Bản xem trước phiếu"><header><div><small>'+esc(school||'CHDTEX · HỌC LIỆU CHD')+'</small><h2>'+esc(title||'PHIẾU TRẢ LỜI')+'</h2><p>Môn: '+esc(subject||'Toán')+'</p></div><span class="chs-tag">CHD<span> / </span>TEX</span></header><div class="chs-candidate">'+metadata+'</div>'+first+second+third+(!first&&!second&&!third?'<p>Chưa chọn phần câu hỏi nào.</p>':'')+'<footer><span>Học sinh kiểm tra họ tên và mã đề trước khi nộp phiếu.</span><span>ChdTex · Phiếu chấm tay</span></footer></article>';
 }
-export function mountSheet(container,{getKeys=()=>[],download}={}){
+export function mountSheet(container,{getKeys=()=>[],download,keySource=sharedKeySource}={}){
  const doc=container.ownerDocument, browser=doc.defaultView;
  const save=download??((content,name,type)=>{
   const url=browser.URL.createObjectURL(new browser.Blob([content],{type})),a=doc.createElement('a');a.href=url;a.download=name;a.click();browser.setTimeout(()=>browser.URL.revokeObjectURL(url),5000);
  });
  container.classList.add('chs-studio');
- container.innerHTML='<div class="chs-settings"><div class="chs-kicker">THIẾT KẾ PHIẾU</div><h2>Phiếu theo cấu trúc đề</h2><p>Mặc định 12 trắc nghiệm, 4 đúng/sai và 6 câu trả lời ngắn. In A4 hoặc lưu PDF; không nhận dạng ảnh phiếu.</p><div class="chs-form"><label>Tiêu đề<input data-s="title" value="PHIẾU TRẢ LỜI" maxlength="85"></label><label>Trường / đơn vị<input data-s="school" maxlength="85" placeholder="Không bắt buộc"></label><label>Môn học<input data-s="subject" value="Toán" maxlength="50"></label><label>Mã đề in sẵn<input data-s="code" maxlength="15" placeholder="Để học sinh điền"></label><label>Số câu trắc nghiệm<input data-s="TN" type="number" value="12" min="0" max="'+LIMITS.TN+'"></label><label>Số câu đúng/sai<input data-s="DS" type="number" value="4" min="0" max="'+LIMITS.DS+'"></label><label>Số câu trả lời ngắn<input data-s="TLN" type="number" value="6" min="0" max="'+LIMITS.TLN+'"></label><div class="chs-file"><span>Nhập câu trả lời CSV</span><input type="file" accept=".csv,text/csv" data-pick hidden aria-label="Tệp câu trả lời CSV"><button type="button" data-op="pick">Chọn CSV…</button></div></div><div class="chs-actions"><button class="primary" type="button" data-op="print">In phiếu / lưu PDF</button><button type="button" data-op="counts">Lấy số câu theo đề</button><button type="button" data-op="template">Tải mẫu CSV</button><button type="button" data-op="keys">Tải khóa đáp án CSV</button><button type="button" data-op="loadKeys">Mở khóa đã tải</button><input type="file" accept=".csv,text/csv" data-key-pick hidden aria-label="Tệp khóa đáp án CSV"><button type="button" data-op="currentKeys" hidden>Dùng khóa đang soạn</button><button type="button" data-op="scores" hidden>Tải bảng điểm</button></div><p class="chs-note">Chấm CSV dùng khóa đề gốc, bộ mã vừa trộn hoặc khóa đã mở. Hãy giữ riêng khóa của từng bộ đề vì 101, 102… có thể trùng giữa các lần trộn. TN 0,25/câu; Đ/S 0 / 0,10 / 0,25 / 0,50 / 1,00 điểm tương ứng 0–4 ý đúng; TLN 0,50/câu, đối chiếu số thập phân chính xác. Ô trống được tính sai; dòng thiếu khóa hoặc có dữ liệu chưa nhận diện sẽ cần kiểm tra. Dữ liệu CSV xử lý tại máy và không lưu vào dự án.</p><p class="chs-key-source">Nguồn khóa: đề gốc và bộ mã vừa trộn.</p><div class="chs-status" role="status" aria-live="polite"></div><div class="chs-results"></div></div><div class="chs-preview"></div>';
+ container.innerHTML='<div class="chs-settings"><div class="chs-kicker">THIẾT KẾ PHIẾU</div><h2>Phiếu theo cấu trúc đề</h2><p>Mặc định 12 trắc nghiệm, 4 đúng/sai và 6 câu trả lời ngắn. In A4 hoặc lưu PDF; không nhận dạng ảnh phiếu.</p><div class="chs-form"><label>Tiêu đề<input data-s="title" value="PHIẾU TRẢ LỜI" maxlength="85"></label><label>Trường / đơn vị<input data-s="school" maxlength="85" placeholder="Không bắt buộc"></label><label>Môn học<input data-s="subject" value="Toán" maxlength="50"></label><label>Mã đề in sẵn<input data-s="code" maxlength="15" placeholder="Để học sinh điền"></label><label>Số câu trắc nghiệm<input data-s="TN" type="number" value="12" min="0" max="'+LIMITS.TN+'"></label><label>Số câu đúng/sai<input data-s="DS" type="number" value="4" min="0" max="'+LIMITS.DS+'"></label><label>Số câu trả lời ngắn<input data-s="TLN" type="number" value="6" min="0" max="'+LIMITS.TLN+'"></label><div class="chs-file"><span>Nhập câu trả lời CSV</span><input type="file" accept=".csv,text/csv" data-pick hidden aria-label="Tệp câu trả lời CSV"><button type="button" data-op="pick">Chọn CSV…</button></div></div><div class="chs-actions"><button class="primary" type="button" data-op="print">In phiếu / lưu PDF</button><button type="button" data-op="counts">Lấy số câu theo đề</button><button type="button" data-op="template">Tải mẫu CSV</button><button type="button" data-op="keys">Tải khóa đáp án CSV</button><button type="button" data-op="scores" hidden>Tải bảng điểm</button></div><p class="chs-note">Trước khi chấm, chọn khóa đúng đợt. Có thể mở CSV khóa của phiếu hoặc các tệp chdtex-dapan.csv đã giải nén từ ZIP. Luôn điền mã đề trên phiếu (Gốc nếu dùng đề gốc); 101, 102… có thể trùng giữa các lần trộn. TN 0,25/câu; Đ/S 0 / 0,10 / 0,25 / 0,50 / 1,00 điểm tương ứng 0–4 ý đúng; TLN 0,50/câu, đối chiếu số thập phân chính xác. Ô trống được tính sai; dòng thiếu khóa hoặc có dữ liệu chưa nhận diện sẽ cần kiểm tra. Dữ liệu CSV xử lý tại máy và không lưu vào dự án.</p><div class="chs-key-source"></div><div class="chs-status" role="status" aria-live="polite"></div><div class="chs-results"></div></div><div class="chs-preview"></div>';
  const q=s=>container.querySelector(s),fields=Object.fromEntries([...container.querySelectorAll('[data-s]')].map(f=>[f.dataset.s,f]));
  const preview=q('.chs-preview'),status=q('.chs-status'),grid=q('.chs-results'),pick=q('[data-pick]'),scoreBtn=q('[data-op=scores]');
  const settings=()=>Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
  const current=()=>normalizeCounts(settings());
  const redraw=()=>preview.innerHTML=sheetHTML(current(),settings());
- const keyPick=q('[data-key-pick]'),unlock=q('[data-op=currentKeys]'),sourceLabel=q('.chs-key-source');
- let records=[], importedKeys, keyVersion=0;
- const activeKeys=()=>importedKeys??getKeys();
- function resetResults(){records=[];grid.replaceChildren();scoreBtn.hidden=true;}
+ let records=[], resultKey='', responseTicket=0;
+ const activeKeys=()=>keySource.state().mode==='none'?normalizeKeySets(getKeys()):keySource.keys();
+ function resetResults(){records=[];resultKey='';grid.replaceChildren();scoreBtn.hidden=true;}
+ mountKeySourcePicker(q('.chs-key-source'),{getKeys,keySource,onChange:()=>{responseTicket++;resetResults();status.textContent='';}});
  function showResults(){
   scoreBtn.hidden=!records.length;
   if(!records.length)return;
   const cols=['Tên','Số báo danh','Mã đề','Điểm','Ghi chú'];
   grid.innerHTML='<table><thead><tr>'+cols.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+records.slice(0,30).map(r=>'<tr><td>'+esc(r.name||'Dòng '+r.line)+'</td><td>'+esc(r.student_id)+'</td><td>'+esc(r.code)+'</td><td>'+(r.total===null?'Cần xem':score(r.total))+'</td><td>'+esc(r.notes.join(' · '))+'</td></tr>').join('')+'</tbody></table>';
  }
- container.addEventListener('input',e=>{if(e.target.dataset.s){if(types.includes(e.target.dataset.s)){resetResults();status.textContent='';}redraw()}});
+ container.addEventListener('input',e=>{if(e.target.dataset.s){if(types.includes(e.target.dataset.s)){responseTicket++;resetResults();status.textContent='';}redraw()}});
  container.addEventListener('click',e=>{
   const op=e.target.closest('[data-op]')?.dataset.op;if(!op)return;
   try{
    if(op==='print'){if(!Object.values(current()).some(Boolean))throw Error('Chọn ít nhất một phần trước khi in.');browser.print()}
-   else if(op==='pick')pick.click();
-   else if(op==='loadKeys')keyPick.click();
-   else if(op==='currentKeys'){importedKeys=undefined;keyVersion++;unlock.hidden=true;sourceLabel.textContent='Nguồn khóa: đề gốc và bộ mã vừa trộn.';resetResults();status.textContent='Đã chuyển về khóa đang soạn.';}
+   else if(op==='pick'){keySource.keys();pick.click();}
    else if(op==='template'){const headers=sheetHeaders(current());save(sheetCSV([headers,headers.map(h=>h==='code'?fields.code.value:'')]),'chdtex-mau-tra-loi.csv',MIME);status.textContent='Điền câu trả lời theo tên cột rồi mở lại CSV. Trắc nghiệm: A–D; đúng/sai: Đ hoặc S.';}
-   else if(op==='scores'){if(records.length)save(resultCSV(records),'chdtex-bang-diem.csv',MIME)}
+   else if(op==='scores'){if(records.length)save(resultCSV(records,resultKey),'chdtex-bang-diem.csv',MIME)}
    else{
     const sets=normalizeKeySets(activeKeys());
     if(!sets.size)throw Error('Chưa có khóa đáp án theo đề.');
@@ -229,28 +321,16 @@ export function mountSheet(container,{getKeys=()=>[],download}={}){
    }
   }catch(error){status.textContent=error.message}
  });
- keyPick.addEventListener('change',async()=>{
-  const file=keyPick.files[0];keyPick.value='';if(!file)return;
-  try{
-   if(file.size>1_500_000)throw Error('CSV vượt quá 1,5 MB.');
-   const next=parseSheetKeys(await file.text());
-   importedKeys=next;keyVersion++;unlock.hidden=false;resetResults();
-   sourceLabel.textContent='Nguồn khóa: '+file.name+' ('+next.size+' mã).';
-   status.textContent='Đã nạp khóa đáp án đã lưu; chưa chấm câu trả lời.';
-  }catch(error){status.textContent=error.message}
- });
  pick.addEventListener('change',async()=>{
   const file=pick.files[0];pick.value='';if(!file)return;
-  const c=current(),version=keyVersion;resetResults();
+  const c=current(),source=keySource.state(),ticket=++responseTicket;resetResults();
   try{
    if(file.size>1_500_000)throw Error('CSV vượt quá 1,5 MB.');
-   const keys=activeKeys(), csv=await file.text();
-   if(version!==keyVersion)throw Error('Nguồn khóa đã thay đổi; hãy chọn lại tệp CSV.');
-   const parsed=gradeSheetCSV(csv,keys,c);
-   if(JSON.stringify(c)!==JSON.stringify(current()))throw Error('Số câu đã thay đổi; hãy chọn lại tệp CSV.');
-   records=parsed;showResults();
-   status.textContent=records.length?'Đã xử lý '+records.length+' dòng; '+records.filter(r=>r.total===null).length+' dòng cần đối chiếu.'+(records.length>30?' Xem 30 dòng đầu; tải CSV để xem toàn bộ.':''):'Chưa có dòng trả lời trong CSV.';
-  }catch(error){status.textContent=error.message}
+   const keys=keySource.keys(),csv=await file.text();
+   if(ticket!==responseTicket||source.version!==keySource.state().version)return;
+   records=gradeSheetCSV(csv,keys,c);resultKey=source.label+' · Dấu khóa: '+source.fingerprint;showResults();
+   status.textContent=records.length?'Đã xử lý '+records.length+' dòng; '+records.filter(r=>r.total===null).length+' dòng cần đối chiếu. '+describeKeySource(source)+'.'+(records.length>30?' Xem 30 dòng đầu; tải CSV để xem toàn bộ.':''):'Chưa có dòng trả lời trong CSV.';
+  }catch(error){if(ticket===responseTicket)status.textContent=error.message}
  });
  redraw();
 }

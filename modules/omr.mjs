@@ -1,4 +1,4 @@
-import {gradeSheetCSV,normalizeKeySets,sheetCSV,sheetHeaders,defaultCounts} from './sheet.mjs';
+import {gradeSheetCSV,sheetCSV,sheetHeaders,defaultCounts,describeKeySource,mountKeySourcePicker,sharedKeySource} from './sheet.mjs?v=0.3.2';
 
 export const page=Object.freeze({width:800,height:1131});
 export const anchors=Object.freeze([[40,40],[760,40],[760,1091],[40,1091]].map(Object.freeze));
@@ -152,15 +152,29 @@ function downloadFallback(doc,data,name,type){
 }
 const lessonHeaders=sheetHeaders(defaultCounts);
 const displayScore=p=>p===null||p===undefined?'':(p/100).toFixed(2);
-export function mountOMR(container,{getKeys=()=>[],download}={}){
+export function gradeOMRResponse(csv,keySource=sharedKeySource){
+ const results=gradeSheetCSV(csv,keySource.keys(),defaultCounts);
+ if(results.length!==1)throw Error('Chỉ chấm một phiếu ảnh mỗi lần.');
+ return results[0];
+}
+export function mountOMR(container,{getKeys=()=>[],download,keySource=sharedKeySource}={}){
  const doc=container.ownerDocument, win=doc.defaultView;
  const save=download??((data,name,type)=>downloadFallback(doc,data,name,type));
  container.classList.add('chomr');
- container.innerHTML='<section class="chomr-head"><div class="chomr-kicker">CHẤM ẢNH · THỬ NGHIỆM</div><h2>Quét phiếu trắc nghiệm 12–4–6</h2><p>Dùng đúng mẫu có bốn dấu vuông của ChdTex. Tải ảnh hoặc chụp từ điện thoại, đặt mốc thủ công rồi rà lại kết quả. Phần trả lời ngắn nhập tay.</p><div class="chomr-actions"><button type="button" data-omr="print" class="primary">In mẫu chấm ảnh A4</button><button type="button" data-omr="svg">Tải mẫu SVG</button><button type="button" data-omr="pick">Mở ảnh phiếu…</button><button type="button" data-omr="capture">Chụp ảnh từ thiết bị…</button><input type="file" accept="image/*" data-image hidden aria-label="Ảnh phiếu"><input type="file" accept="image/*" capture="environment" data-camera hidden aria-label="Chụp ảnh phiếu"></div><p class="chomr-note">Ảnh được xử lý trên thiết bị. Tính năng không tự dò góc, không đọc chữ viết tay, không hỗ trợ mẫu của ứng dụng khác.</p></section><div class="chomr-status" role="status" aria-live="polite"></div><section class="chomr-work" hidden><div class="chomr-guides"><div><b>1. Đặt bốn mốc</b><p>Chạm chính giữa ô vuông: trên trái (cạnh chấm nhỏ), trên phải, dưới phải, dưới trái. Bấm tên góc để đặt lại.</p></div><label>Độ nhạy<select data-sense><option value="balanced">Cân bằng</option><option value="strict">Chỉ dấu rõ</option><option value="light">Nhạy hơn với nét mờ</option></select></label></div><div class="chomr-corners">'+names.map((n,i)=>'<div><button type="button" data-corner="'+i+'" aria-pressed="false">'+(i+1)+'. '+n+'</button><span><label>x <input type="number" min="0" step="1" data-x="'+i+'" aria-label="'+n+' x"></label><label>y <input type="number" min="0" step="1" data-y="'+i+'" aria-label="'+n+' y"></label></span></div>').join('')+'</div><div class="chomr-canvas-wrap"><canvas data-photo role="img" aria-label="Ảnh phiếu và các mốc đã đặt"></canvas></div><div class="chomr-actions"><button class="primary" type="button" data-omr="scan">2. Đọc vùng tô</button><button type="button" data-omr="clear">Xóa mốc</button></div></section><div class="chomr-review"></div><div class="chomr-paper">'+svgOMR()+'</div>';
+ container.innerHTML='<section class="chomr-head"><div class="chomr-kicker">CHẤM ẢNH · THỬ NGHIỆM</div><h2>Quét phiếu trắc nghiệm 12–4–6</h2><p>Dùng đúng mẫu có bốn dấu vuông của ChdTex. Tải ảnh hoặc chụp từ điện thoại, đặt mốc thủ công rồi rà lại kết quả. Phần trả lời ngắn nhập tay.</p><div class="chomr-actions"><button type="button" data-omr="print" class="primary">In mẫu chấm ảnh A4</button><button type="button" data-omr="svg">Tải mẫu SVG</button><button type="button" data-omr="pick">Mở ảnh phiếu…</button><button type="button" data-omr="capture">Chụp ảnh từ thiết bị…</button><input type="file" accept="image/*" data-image hidden aria-label="Ảnh phiếu"><input type="file" accept="image/*" capture="environment" data-camera hidden aria-label="Chụp ảnh phiếu"></div><p class="chomr-note">Ảnh được xử lý trên thiết bị. Tính năng không tự dò góc, không đọc chữ viết tay, không hỗ trợ mẫu của ứng dụng khác.</p><div class="chomr-key-source"></div></section><div class="chomr-status" role="status" aria-live="polite"></div><section class="chomr-work" hidden><div class="chomr-guides"><div><b>1. Đặt bốn mốc</b><p>Chạm chính giữa ô vuông: trên trái (cạnh chấm nhỏ), trên phải, dưới phải, dưới trái. Bấm tên góc để đặt lại.</p></div><label>Độ nhạy<select data-sense><option value="balanced">Cân bằng</option><option value="strict">Chỉ dấu rõ</option><option value="light">Nhạy hơn với nét mờ</option></select></label></div><div class="chomr-corners">'+names.map((n,i)=>'<div><button type="button" data-corner="'+i+'" aria-pressed="false">'+(i+1)+'. '+n+'</button><span><label>x <input type="number" min="0" step="1" data-x="'+i+'" aria-label="'+n+' x"></label><label>y <input type="number" min="0" step="1" data-y="'+i+'" aria-label="'+n+' y"></label></span></div>').join('')+'</div><div class="chomr-canvas-wrap"><canvas data-photo role="img" aria-label="Ảnh phiếu và các mốc đã đặt"></canvas></div><div class="chomr-actions"><button class="primary" type="button" data-omr="scan">2. Đọc vùng tô</button><button type="button" data-omr="clear">Xóa mốc</button></div></section><div class="chomr-review"></div><div class="chomr-paper">'+svgOMR()+'</div>';
  const q=s=>container.querySelector(s), cm=q('[data-photo]'), aux=q('.chomr-work'), review=q('.chomr-review'), ctx=cm.getContext('2d',{willReadFrequently:true}), status=q('.chomr-status');
  const source=doc.createElement('canvas'), copy=source.getContext('2d',{willReadFrequently:true});
  const image=q('[data-image]'),camera=q('[data-camera]');
  let pixels, corners=Array(4).fill(null), active=0, detected, loadCounter=0, resetPrint;
+ function showKeyState(state){
+  const keyLabel=q('[data-review-key]');
+  if(!keyLabel)return;
+  keyLabel.textContent=describeKeySource(state);
+  q('[data-confirm-key]').checked=false;
+  q('[data-confirm-key]').disabled=!state.codes.length;
+  q('.chomr-grade').textContent='';
+ }
+ mountKeySourcePicker(q('.chomr-key-source'),{getKeys,keySource,onChange:showKeyState});
  function updateCorners(){
   for(let i=0;i<4;i++){
    const mark=q('[data-corner="'+i+'"]');mark.setAttribute('aria-pressed',String(i===active));mark.dataset.set=corners[i]?'true':'false';
@@ -243,7 +257,8 @@ export function mountOMR(container,{getKeys=()=>[],download}={}){
    if(r.state==='review')options=choice('?','Chọn lại…',true)+options;
    return '<label class="chomr-response" data-state="'+r.state+'"><span>'+r.label+' <small>'+({marked:'Đã nhận',blank:'Trống',review:'Xem lại'})[r.state]+'</small></span><select data-mark="'+r.name+'" aria-label="Câu '+r.label+'">'+options+'</select><small title="'+r.reason+'">'+r.bubbles.map((b,i)=>b.v+': '+(r.scores[i]===null?'—':Math.round(100*r.scores[i]))).join(' · ')+'</small></label>';
   }).join('');
-  review.innerHTML='<h3>3. Rà phiếu và nhập phần viết tay</h3><p>Đối chiếu các dấu với ảnh gốc. Điểm tín hiệu 0–100 ở từng ô cho biết độ tối, không phải xác suất đúng. Nét tẩy hoặc hai ô tô cùng lúc phải chọn lại thủ công.</p><div class="chomr-review-grid">'+controls+'</div><div class="chomr-tln">'+Array.from({length:6},(_,i)=>'<label>III.'+(i+1)+'<input data-tln="'+(i+1)+'" maxlength="30" placeholder="Nhập tay"></label>').join('')+'</div><div class="chomr-meta"><label>Họ tên<input data-name maxlength="180"></label><label>Số báo danh<input data-id maxlength="40"></label><label>Lớp<input data-class maxlength="80"></label><label>Mã đề<input data-code maxlength="40" placeholder="VD: 101 hoặc Gốc"></label></div><label class="chomr-confirm"><input type="checkbox" data-confirm> Tôi đã đối chiếu ảnh và kiểm tra các ô trống, vùng tô và câu trả lời ngắn.</label><div class="chomr-actions"><button type="button" data-omr="response">Tải một dòng trả lời CSV</button><button type="button" data-omr="grade" class="primary">Chấm bằng khóa đang dùng</button></div><div class="chomr-grade" role="status"></div>';
+  review.innerHTML='<h3>3. Rà phiếu và nhập phần viết tay</h3><p>Đối chiếu các dấu với ảnh gốc. Điểm tín hiệu 0–100 ở từng ô cho biết độ tối, không phải xác suất đúng. Nét tẩy hoặc hai ô tô cùng lúc phải chọn lại thủ công.</p><div class="chomr-review-grid">'+controls+'</div><div class="chomr-tln">'+Array.from({length:6},(_,i)=>'<label>III.'+(i+1)+'<input data-tln="'+(i+1)+'" maxlength="30" placeholder="Nhập tay"></label>').join('')+'</div><div class="chomr-meta"><label>Họ tên<input data-name maxlength="180"></label><label>Số báo danh<input data-id maxlength="40"></label><label>Lớp<input data-class maxlength="80"></label><label>Mã đề<input data-code maxlength="40" placeholder="VD: 101 hoặc Gốc"></label></div><label class="chomr-confirm"><input type="checkbox" data-confirm> Tôi đã đối chiếu ảnh và kiểm tra các ô trống, vùng tô và câu trả lời ngắn.</label><p data-review-key></p><label class="chomr-confirm"><input type="checkbox" data-confirm-key> Tôi xác nhận nguồn khóa trên đúng đợt với phiếu này.</label><div class="chomr-actions"><button type="button" data-omr="response">Tải một dòng trả lời CSV</button><button type="button" data-omr="grade" class="primary">Chấm bằng khóa đang dùng</button></div><div class="chomr-grade" role="status"></div>';
+  showKeyState(keySource.state());
  }
  function response(){
   if(!detected)throw Error('Cần đọc và rà vùng tô trước.');
@@ -273,9 +288,11 @@ export function mountOMR(container,{getKeys=()=>[],download}={}){
     review.scrollIntoView({block:'start'});
    }else if(op==='response'){save(response(),'chdtex-tra-loi-tu-anh.csv','text/csv;charset=utf-8');status.textContent='Đã chuẩn bị dòng trả lời CSV.';}
    else if(op==='grade'){
-    const panel=q('.chomr-grade'),csv=response(),sets=normalizeKeySets(getKeys());
-    const [r]=gradeSheetCSV(csv,sets,defaultCounts);
-    panel.textContent=r.total===null?'Chưa chốt điểm: '+r.notes.join(' · '):'Điểm: '+displayScore(r.total)+'/10 · TN '+displayScore(r.points.tn)+' · Đ/S '+displayScore(r.points.ds)+' · TLN '+displayScore(r.points.tln);
+    const panel=q('.chomr-grade');
+    keySource.keys();
+    if(!q('[data-confirm-key]').checked)throw Error('Cần xác nhận nguồn khóa đúng đợt của phiếu.');
+    const r=gradeOMRResponse(response(),keySource);
+    panel.textContent=r.total===null?'Chưa chốt điểm: '+r.notes.join(' · '):'Điểm: '+displayScore(r.total)+'/10 · TN '+displayScore(r.points.tn)+' · Đ/S '+displayScore(r.points.ds)+' · TLN '+displayScore(r.points.tln)+' · '+describeKeySource(keySource.state());
    }
   }catch(error){const panel=(op==='grade'||op==='response')?q('.chomr-grade'):null;(panel||status).textContent=error.message;}
  });
@@ -287,7 +304,8 @@ export function mountOMR(container,{getKeys=()=>[],download}={}){
    corners[+i]=valid?[clamp(+vx,0,cm.width-1),clamp(+vy,0,cm.height-1)]:null;
    invalidate();
   }else if(review.contains(e.target)){
-   if(!e.target.matches('[data-confirm]'))q('[data-confirm]').checked=false;
+   if(!e.target.matches('[data-confirm],[data-confirm-key]'))q('[data-confirm]').checked=false;
+   if(e.target.matches('[data-code]'))q('[data-confirm-key]').checked=false;
    q('.chomr-grade').textContent='';
   }else if(e.target.matches('[data-sense]'))invalidate();
  });

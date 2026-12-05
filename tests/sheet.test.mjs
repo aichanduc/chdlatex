@@ -1,6 +1,7 @@
+import {keysCSV,makeVariant} from '../modules/exam.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {gradeSheetCSV,normalizeCounts,parseResponseCSV,parseSheetKeys,sheetCSV,sheetHeaders,sheetHTML} from '../modules/sheet.mjs';
+import {createKeySource,describeKeySource,gradeSheetCSV,normalizeCounts,parseResponseCSV,parseSheetKeys,sheetCSV,sheetHeaders,sheetHTML} from '../modules/sheet.mjs';
 const c={TN:1,DS:1,TLN:1};
 const k=[{type:'TN',partNumber:1,answer:'B'},{type:'DS',partNumber:1,answer:'ĐSĐS'},{type:'TLN',partNumber:1,answer:'-2{,}5'}];
 function response(fields={}){
@@ -57,3 +58,75 @@ test('archived answer-key CSV disambiguates earlier batches with reused variant 
  assert.throws(()=>parseSheetKeys(sheetCSV([head,...rows,rows[0]])),/trùng câu/);
  assert.throws(()=>parseSheetKeys(response()),/Không đúng mẫu/);
 });
+
+test('uses six-column makeVariant export from a ZIP member without dropping section positions',()=>{
+ const docs=String.raw`\begin{ex}
+Khẳng định nào đúng?
+\choice{\True Một}{Hai}{Ba}{Bốn}
+\end{ex}
+\begin{ex}
+Đúng hay sai?
+\choiceTF{\True A}{B}{\True C}{D}
+\end{ex}
+\begin{ex}
+Điền số.
+\shortans{-2{,}5}
+\end{ex}
+\begin{bt}
+Câu tự luận không chấm trên phiếu.
+\end{bt}`;
+ const {keys}=makeVariant(docs,{seed:'zip',shuffleChoices:false,shuffleQuestions:false});
+ const keyCSV=keysCSV(keys.map(key=>({...key,seed:'101'})));
+ const imported=parseSheetKeys(keyCSV);
+ assert.equal(imported.size,1);
+ assert.equal(imported.get('101').length,3);
+ const [r]=gradeSheetCSV(response({TN1:'A'}),imported,c);
+ assert.equal(r.total,175);
+ const v=String.fromCharCode(0xfeff)+'"Mã đề","Câu","Câu trong phần","Dạng","ID","Đáp án"\n"101","1","1","TN","a","A"\n"101","1","1","DS","b","SSSS"';
+ assert.throws(()=>parseSheetKeys(v),/trùng số câu/);
+ assert.throws(()=>parseSheetKeys(sheetCSV([['Mã đề','Dạng','Câu trong phần','Đáp án'],['102','TN',2,'C']])),/thiếu số thứ tự/);
+});
+const keyFile=(name,code='101',keys=k)=>({
+ name,size:300,text:async()=>sheetCSV([
+ ['Mã đề','Dạng','Câu trong phần','Đáp án'],
+ ...keys.map(({type,partNumber,answer})=>[code,type,partNumber,answer])
+ ])
+});
+test('source is deliberate, archived snapshots never mix with the current batch',async()=>{
+ const store=createKeySource(),events=[];
+ store.subscribe(s=>events.push(s.mode));
+ assert.throws(()=>store.keys(),/Chưa chọn nguồn khóa/);
+ const current=[{code:'101',keys:[{...k[0],answer:'A'},...k.slice(1)]}];
+ store.chooseCurrent(current);
+ assert.equal(gradeSheetCSV(response(),store.keys(),c)[0].total,150);
+ await store.loadArchives([keyFile('dot-cu.csv')]);
+ assert.equal(store.state().mode,'archive');
+ assert.match(describeKeySource(store.state()),/dot-cu\.csv.*101/);
+ assert.equal(gradeSheetCSV(response(),store.keys(),c)[0].total,175);
+ assert.equal(gradeSheetCSV(response({code:''}),store.keys(),c)[0].total,null);
+ assert.equal(gradeSheetCSV(response({code:'999'}),store.keys(),c)[0].total,null);
+ store.invalidateCurrent();
+ assert.equal(store.state().mode,'archive');
+ store.chooseCurrent(current);
+ store.invalidateCurrent();
+ assert.throws(()=>store.keys(),/Chưa chọn nguồn khóa/);
+ assert.deepEqual(events,['none','current','loading','archive','current','none']);
+});
+test('archives accept disjoint codes and refuse two files declaring the same code',async()=>{
+ const store=createKeySource();
+ await store.loadArchives([keyFile('a.csv'),keyFile('b.csv','102')]);
+ assert.deepEqual(store.state().codes,['101','102']);
+ await assert.rejects(store.loadArchives([keyFile('a.csv'),keyFile('other.csv')]),/101 bị trùng.*a\.csv.*other\.csv/);
+ assert.throws(()=>store.keys(),/Chưa chọn nguồn khóa/);
+});
+test('an in-flight archive read cannot replace a newer explicit key choice',async()=>{
+ const store=createKeySource();
+ const file=keyFile('a.csv');
+ let resolve;const promise=new Promise(r=>resolve=r);
+ const older=store.loadArchives([{...file,text:()=>promise}]);
+ store.chooseCurrent([{code:'Gốc',keys:k}]);
+ resolve(await file.text());
+ assert.equal(await older,false);
+ assert.deepEqual(store.state().codes,['Gốc']);
+});
+

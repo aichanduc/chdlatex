@@ -1,11 +1,11 @@
 // Offline shell + same-origin engine artifacts already used. No file, key,
 // document export, Google requests or browser-storage project data is cached.
-const shell='chdtex-shell-v031', runtime='chdtex-runtime-v031';
+const shell='chdtex-shell-v032', runtime='chdtex-runtime-v031';
 const scope=new URL(self.registration.scope);
 const base=scope.pathname;
 const staticPaths=[
  './','./index.html','./app.mjs','./style.css','./mark.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png',
- './modules/project.mjs','./modules/samples.mjs','./modules/exam.mjs','./modules/figures.mjs','./modules/figures.css',
+ './modules/project.mjs','./modules/question-source.mjs','./modules/samples.mjs','./modules/exam.mjs','./modules/figures.mjs','./modules/figures.css',
  './modules/docx.mjs','./modules/shelf.mjs','./modules/sheet.mjs','./modules/sheet.css','./modules/omr.mjs','./modules/omr.css',
  './modules/packs.mjs','./modules/engine.mjs','./modules/ocr.mjs','./modules/drive.mjs','./modules/ai.mjs','./modules/desktop.mjs',
  './modules/slides.mjs','./modules/converter.mjs','./modules/pdfsync.mjs','./modules/synctex.mjs'

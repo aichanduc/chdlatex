@@ -1,7 +1,8 @@
+import {createKeySource,sheetCSV,sheetHeaders,gradeSheetCSV,defaultCounts} from '../modules/sheet.mjs?v=0.3.2';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {anchors,page,questions,homography,scanOMR,svgOMR,interpret} from '../modules/omr.mjs';
+import {anchors,page,questions,homography,scanOMR,svgOMR,interpret,gradeOMRResponse} from '../modules/omr.mjs';
 
 const {width:W,height:H}=page;
 const tag=[65,40];
@@ -104,3 +105,24 @@ test('re-reads vector layout after an independent SVG rasterizer renders the exp
  assert.equal(report.rows.filter(r=>r.state==='marked').length,3);
 });
 
+
+test('OMR and CSV grades consume the same selected archive even with a reused current code',async()=>{
+ const origin=createKeySource(), headers=sheetHeaders(defaultCounts);
+ const makeKey=(v)=>Object.entries(defaultCounts).flatMap(([type,n])=>Array.from({length:n},(_,i)=>({type,partNumber:i+1,answer:type==='TN'?v:type==='DS'?'ĐĐĐĐ':'1'})));
+ const live=makeKey('C'),archived=makeKey('A');
+ const form=values=>sheetCSV([headers,headers.map(h=>values[h]??'')]);
+ const response=form({name:'Học sinh',code:'101',TN1:'A'});
+ assert.throws(()=>gradeOMRResponse(response,origin),/Chưa chọn nguồn khóa/);
+ origin.chooseCurrent([{code:'101',keys:live}]);
+ assert.equal(gradeOMRResponse(response,origin).total,0);
+ await origin.loadArchives([{name:'chdtex-dapan.csv',size:600,text:async()=>sheetCSV([
+  ['Mã đề','Câu','Câu trong phần','Dạng','ID','Đáp án'],
+  ...archived.map((k,i)=>['101',i+1,k.partNumber,k.type,'',k.answer])
+ ])}]);
+ assert.equal(gradeOMRResponse(response,origin).total,25);
+ assert.deepEqual(gradeOMRResponse(response,origin),gradeSheetCSV(response,origin.keys(),defaultCounts)[0]);
+ assert.equal(gradeOMRResponse(form({name:'Học sinh',TN1:'A'}),origin).total,null);
+ origin.chooseCurrent([{code:'101',keys:live}]);
+ origin.invalidateCurrent();
+ assert.throws(()=>gradeOMRResponse(response,origin),/Chưa chọn nguồn khóa/);
+});
