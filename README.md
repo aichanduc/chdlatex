@@ -25,7 +25,7 @@ Dự án dựng sẵn chỉ dùng `chdexam.sty` để minh họa cú pháp; đâ
 - Mã đề theo seed, khóa mẫu có phụ thuộc nhận dạng được (không suy luận được mọi tham chiếu); đáp án CSV, bộ đề và tệp phụ ZIP. Tệp LaTeX trộn và ZIP có đáp án, chỉ dành cho giáo viên.
 - Phiếu luyện tập 12 TN, 4 Đ/S, 6 TLN. Không tương thích mặc định với phần mềm chấm camera.
 - Hình đồ thị 2D, khối 3D có thể xoay, mã TikZ và SVG tải xuống.
-- Xuất Word với Equation sửa được cho toán thông dụng, không nhúng TikZ. HTML xuất bản chỉ là bản trích TeX, không phải hệ thống thi hay trình chiếu tương tác.
+- Xuất Word với Equation sửa được cho toán thông dụng, không nhúng TikZ. HTML trình chiếu có ghi chú và đồng hồ, không phải hệ thống thi bảo mật.
 
 ### Giới hạn chất lượng
 
@@ -46,3 +46,14 @@ node --test tests/*.test.mjs
 Các bài kiểm thử ZIP dùng `unzip`; kiểm thử XML/Word có thể dùng Python và Pandoc nếu có.
 
 Bản workflow Pages nằm ở `deploy/pages.yml`; chỉ đặt vào `.github/workflows/pages.yml` sau khi thiết lập Pages trên repo.
+
+## Gói LaTeX cá nhân
+
+Vào **Gói LaTeX** → **Thêm .sty / .cls / ZIP**. Các tệp được lưu trong IndexedDB của trình duyệt này. Giữ dòng `\usepackage{ex_test}` hoặc gói tương ứng trong tài liệu; ChdTex sẽ gắn các gói đã lưu khi biên dịch. Tệp cùng đường dẫn trong dự án được ưu tiên. File gói không tự đồng bộ qua máy khác hoặc sao lưu cùng JSON của dự án; có thể tải bộ gói ZIP riêng. ChdTex không phát hành lại các bản `ex_test.sty` chưa rõ quyền phân phối.
+
+## Bản mở rộng
+
+- Thư viện mẫu và đoạn mã cá nhân, đọc ngân hàng từ nhiều tệp .tex; ma trận CSV và đối chiếu chỉ tiêu theo khối câu.
+- Chuyển văn bản có số câu và đáp án rõ ràng thành LaTeX, không dùng AI. Moodle XML nhập được các dạng thông dụng; các mệnh đề Đ/S tách riêng không giữ cách tính điểm nhóm.
+- Trình chiếu HTML ngoại tuyến sử dụng MathML cho công thức phổ biến, có hẹn giờ và ghi chú. Bản học sinh không chứa đáp án được tách bởi trình phân tích; không đưa bản giáo viên cho học sinh. Dùng PDF cho hình TikZ và bảng phức tạp.
+- Biên dịch nhiều mã ra PDF và tải ZIP. In phiếu A4 tùy chỉnh, chấm theo CSV của bộ câu trả lời và khóa đáp án phù hợp (không quét phiếu ảnh).

@@ -1,5 +1,7 @@
 // ChdTex compiler adapter. Only the TeX runtime and package assets travel over HTTP;
 // source, sidecars, the live compilation and the resulting PDF stay in the browser.
+import {fileEntries, isPackPath, mergePackageFiles, usesVntex} from './packs.mjs';
+
 const SDK = new URL('../vendor/tex/siglum.mjs', import.meta.url);
 const WORKER = new URL('../vendor/tex/worker.js', import.meta.url);
 const RELEASE = 'tl2026-0cc2592f50103429';
@@ -29,12 +31,6 @@ function notify(fn, message) {
   try { fn(message); } catch { /* UI status cannot abort the engine. */ }
 }
 
-function validPath(path) {
-  return typeof path === 'string' && path.length <= 160 &&
-    !/[\u0000-\u001f\u007f\\:%]/u.test(path) &&
-    path.split('/').every(part => part && part !== '.' && part !== '..');
-}
-
 function bytes(value) {
   if (typeof value === 'string') return new TextEncoder().encode(value).byteLength;
   if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return value.byteLength;
@@ -52,16 +48,15 @@ async function materialize(value) {
 
 export async function compile(files, main = 'main.tex', options = {}) {
   if (active) throw new Error('Đang biên dịch. Vui lòng đợi hoặc bấm Dừng.');
-  const {engine = 'auto', onStatus, signal, timeoutMs = 120_000} = options;
+  const {engine = 'auto', onStatus, signal, timeoutMs = 120_000, packageFiles} = options;
   if (!ENGINE_LABELS.has(engine)) throw new Error('Trình biên dịch không hợp lệ.');
   if (engine === 'xelatex' || engine === 'lualatex') throw new Error('Bản web này hiện chỉ hỗ trợ pdfLaTeX; chưa hỗ trợ XeLaTeX hoặc LuaLaTeX.');
-  if (!validPath(main) || !main.toLowerCase().endsWith('.tex')) throw new Error('Hãy chọn tệp chính có đuôi .tex.');
-  const entries = files instanceof Map ? [...files.entries()] : Object.entries(files || {});
-  if (entries.length > MAX_FILES) throw new Error(`Một dự án hỗ trợ tối đa ${MAX_FILES} tệp.`);
-  if (!entries.some(([path]) => path === main)) throw new Error('Không tìm thấy tệp chính.');
+  if (!isPackPath(main) || !main.toLowerCase().endsWith('.tex')) throw new Error('Hãy chọn tệp chính có đuôi .tex.');
+  if (!fileEntries(files).some(([path]) => path === main)) throw new Error('Không tìm thấy tệp chính.');
+  const entries = Object.entries(mergePackageFiles(files, packageFiles, main));
+  if (entries.length > MAX_FILES) throw new Error('Dự án và gói kèm theo vượt giới hạn ' + MAX_FILES + ' tệp.');
   let total = 0;
   for (const [path, value] of entries) {
-    if (!validPath(path)) throw new Error(`Đường dẫn tệp không hợp lệ: ${path}`);
     total += bytes(value);
     if (total > MAX_BYTES) throw new Error('Dự án vượt giới hạn 40 MiB.');
   }
@@ -90,12 +85,15 @@ export async function compile(files, main = 'main.tex', options = {}) {
     notify(onStatus, session ? 'Đang đọc các tệp dự án…' : 'Đang tải bộ máy TeX Live 2026…');
     const {SiglumCompiler} = await import(SDK.href);
     if (job.stopped) throw abortError();
-    let source = '', additionalFiles = Object.create(null);
+    let source = '', additionalFiles = Object.create(null), preloadVntex = false;
     for (const [path, value] of entries) {
       const data = await materialize(value);
       if (job.stopped) throw abortError();
       if (path === main) source = typeof data === 'string' ? data : new TextDecoder('utf-8', {fatal: true}).decode(data);
       else additionalFiles[path] = data;
+      if (!preloadVntex && /\.(?:tex|sty|cls|cfg|def)$/i.test(path)) {
+        preloadVntex = usesVntex(typeof data === 'string' ? data : new TextDecoder().decode(data));
+      }
     }
     if (!source.trim()) throw new Error('Tệp chính đang trống.');
     if (/^([^%\n]*)\\usepackage(?:\s*\[[^\]]*\])?\s*\{(?:fontspec|unicode-math)\}/m.test(source)) {
@@ -129,7 +127,7 @@ export async function compile(files, main = 'main.tex', options = {}) {
     try {
       await compiler.init();
       if (job.stopped) throw abortError();
-      if (engine !== 'xelatex' && /\\(?:usepackage|RequirePackage)\s*\[[^\]]*\bT5\b[^\]]*\]\s*\{fontenc\}|\\usepackage(?:\[[^\]]*\])?\{vietnam\}/.test(source)) {
+      if (preloadVntex) {
         notify(onStatus, 'Đang nạp gói font tiếng Việt VnTeX…');
         await compiler.ctanFetcher.batchFetchPackages(['vntex']);
         if (job.stopped) throw abortError();

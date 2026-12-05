@@ -14,10 +14,19 @@ try{
  await visit('matrix');assert.match(await page.$eval('#matrixBody',e=>e.textContent),/4 câu phát hiện/);
  await visit('bank');await page.click('#bankAdd');await page.waitForFunction(()=>document.querySelectorAll('#bankList article').length===4);await page.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Đã lưu'));await page.reload({waitUntil:'networkidle0'});await page.waitForFunction(()=>document.querySelectorAll('#bankList article').length===4);
  await visit('variants');await page.click('#generate');assert.equal(await page.$$eval('#variantList article',v=>v.length),5);
- await visit('omr');assert.match(await page.$eval('#sheet',e=>e.textContent),/PHIẾU TRẢ LỜI/);
+ await visit('omr');await page.waitForFunction(()=>document.querySelector('#sheet').textContent.match(/PHIẾU TRẢ LỜI/i));
  await visit('figures');assert.ok(await page.$('#figureMount svg'));
  await visit('tools');assert.ok(await page.$('#docx:not([disabled])'));
+ await visit('templates');assert.ok(await page.$$eval('#shelfList article',a=>a.length>=7));
+ await visit('convert');await page.$eval('#convertSource',e=>{e.value='Câu 1. Tính đạo hàm.\nA. 1\nB. 2\nC. 3\nD. 4\nĐáp án: A';e.dispatchEvent(new Event('input',{bubbles:true}))});await page.click('#runConvert');await page.waitForFunction(()=>document.querySelector('#convertOutput').value.includes('choice'));
+ await visit('packages');
+ if(process.env.CHDTEX_PACK){
+  const input=await page.$('#packPick');await input.uploadFile(process.env.CHDTEX_PACK);
+  await page.waitForFunction(()=>document.querySelector('#packList').textContent.includes('4 tệp đã lưu'));
+  await page.reload({waitUntil:'networkidle0'});await page.waitForFunction(()=>document.querySelector('#packList').textContent.includes('ex_test.sty'));
+ }
  await visit('editor');
+ await page.click('#quick');await page.waitForSelector('#quickView[open]');await page.click('#closeQuick');
  if(process.env.CHDTEX_RUN_TEX!=='0'){
   const result=await compile();if(result[0]!=='success')console.error(await page.$eval('#log',e=>e.textContent));assert.equal(result[0],'success',result[1]);
   const pdf=Uint8Array.from(await page.evaluate(async()=>Array.from(new Uint8Array(await (await fetch(document.querySelector('#viewer iframe').src)).arrayBuffer()))));

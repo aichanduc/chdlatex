@@ -3,6 +3,7 @@ import {samples,snippet,preamble,end,chdExam} from './modules/samples.mjs';
 import {parseExam,examMatrix,makeVariant,keysCSV,normalizeForDuplicates} from './modules/exam.mjs';
 import {mountFigures} from './modules/figures.mjs';
 import {examDocx} from './modules/docx.mjs';
+import {readShelf,starters} from './modules/shelf.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex', styleLabel='chdexam.sty';
@@ -32,10 +33,10 @@ function sync(){
  $('remove').disabled=active===main;count();
 }
 function route(){
- let id=location.hash.slice(1);if(!['editor','bank','matrix','variants','omr','figures','tools'].includes(id))id='editor';
+ let id=location.hash.slice(1);if(!['editor','bank','matrix','variants','omr','figures','tools','templates','packages','convert'].includes(id))id='editor';
  document.querySelectorAll('.page').forEach(n=>n.hidden=n.id!==id);
  document.querySelectorAll('[data-page]').forEach(n=>{if(n.dataset.page===id){n.setAttribute('aria-current','page');$('breadcrumb').textContent=n.textContent.replace(n.querySelector('i').textContent,'').trim()}else n.removeAttribute('aria-current')});
- if(id==='bank')renderBank();if(id==='matrix')renderMatrix();
+ if(id==='bank')renderBank();if(id==='matrix')renderMatrix();if(id==='packages')renderPacks();if(id==='templates')renderShelf();
 }
 function insert(s,fragment=false){
  if(fragment && active!==main){active=main;sync()}
@@ -87,10 +88,10 @@ async function compileNow(){
  try{
   const {compile}=await import('./modules/engine.mjs');
   if(signal.aborted)throw new DOMException('Đã dừng','AbortError');
-  const result=await compile(fs,entry,{engine:$('engine').value,onStatus:m=>{if(!signal.aborted)setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
+  const result=await compile(fs,entry,{engine:$('engine').value,packageFiles:{...pack},onStatus:m=>{if(!signal.aborted)setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
   pdf(result.pdf,entry,rev);$('log').textContent=result.log||'Biên dịch thành công.';
   setStatus(rev===revision?'Biên dịch thành công. PDF sẵn sàng để xem hoặc tải.':'Đã biên dịch bản trước khi chỉnh sửa. Bấm biên dịch lại để cập nhật.','success');
- }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{$('log').textContent=e.log||e.message;$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
+ }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{$('log').textContent=[e.message,e.log].filter(Boolean).join('\n\n');$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
  finally{compiling=false;abortController=null;$('compile').textContent='▶ Biên dịch PDF'}
 }
 $('compile').onclick=compileNow;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!$('editor').hidden){e.preventDefault();if(!compiling)compileNow()}});
@@ -123,8 +124,35 @@ function renderBank(){
 $('bankAdd').onclick=()=>addBank(current());$('bankFilter').onchange=renderBank;$('bankSearch').oninput=renderBank;
 $('bankExport').onclick=()=>download(JSON.stringify({schema:1,source:bank.map(q=>q.tex).join('\n')},null,2),'chdtex-ngan-hang.json','application/json');
 $('bankImport').onclick=()=>$('bankPick').click();$('bankPick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>LIMIT)throw Error('Tệp quá lớn');let d=JSON.parse(await f.text());if(d.schema!==1||typeof d.source!=='string')throw Error('Sai dạng bản sao ngân hàng.');addBank(parseExam(d.source))}catch(e){toast(e.message)}};
+let matrixQuota={};
+const quotaTypes=['TN','DS','TLN','TL'];
+function drawQuota(m){
+ const panel=$('matrixQuota');panel.replaceChildren(text('h2','Đối chiếu số lượng câu'));
+ panel.append(text('p','Chỉ tiêu ở đây tính theo khối câu, không phải số mệnh đề hoặc điểm.'));
+ const scroll=text('div','','table-scroll'), tab=text('table'), head=tab.createTHead().insertRow();
+ for(const key of ['Dạng câu','Trong đề','Chỉ tiêu','So với chỉ tiêu'])head.append(text('th',key));
+ const body=tab.createTBody();
+ for(const type of quotaTypes){
+  const r=body.insertRow(), actual=m.byType[type]||0;
+  r.insertCell().textContent=types[type];r.insertCell().textContent=actual;
+  const input=document.createElement('input');input.type='number';input.min='0';input.max='999';input.value=matrixQuota[type]??'';input.setAttribute('aria-label','Chỉ tiêu '+types[type]);r.insertCell().append(input);
+  const diff=r.insertCell();const score=()=>{const d=Number(matrixQuota[type])-actual;diff.textContent=matrixQuota[type]==null?'Chưa đặt':d===0?'Đủ':d>0?'Thiếu '+d:'Thừa '+(-d);};score();
+  input.onchange=()=>{if(!input.value)delete matrixQuota[type];else{matrixQuota[type]=Math.min(999,Math.max(0,Math.trunc(Number(input.value))||0));input.value=matrixQuota[type]}score();saveQuota()};
+ }
+ scroll.append(tab);panel.append(scroll);
+}
+const saveQuota=()=>store('matrixQuota',matrixQuota).catch(()=>toast('Không lưu được chỉ tiêu.'));
+$('matrix12').onclick=()=>{matrixQuota={TN:12,DS:4,TLN:6,TL:0};saveQuota();renderMatrix()};
+$('clearQuota').onclick=()=>{matrixQuota={};saveQuota();renderMatrix()};
+const csvField=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+$('matrixCsv').onclick=()=>{
+ try{const m=examMatrix(current());if(!m.total)throw Error('Chưa có dữ liệu ma trận.');
+ const lines=[['Chương','Dạng câu','Mức độ','Số câu','Mã ID'],...m.rows.map(r=>[r.chapter,types[r.type],r.level,r.count,r.ids.join('; ')])];
+ download('\uFEFF'+lines.map(line=>line.map(csvField).join(',')).join('\r\n')+'\r\n','chdtex-ma-tran.csv','text/csv;charset=utf-8');
+ }catch(e){toast(e.message)}
+};
 function renderMatrix(){
- const doc=current(),m=examMatrix(doc),t=$('matrixBody');t.replaceChildren(text('h2',m.total+' câu phát hiện được'));
+ const doc=current(),m=examMatrix(doc),t=$('matrixBody');t.replaceChildren(text('h2',m.total+' câu phát hiện được'));drawQuota(m);
  if(!m.total){t.append(text('p','Tệp chính chưa có khối ex hoặc bt hoàn chỉnh.'));return}
  const sc=text('div','','table-scroll'),tab=text('table'),thead=tab.createTHead().insertRow();
  for(const h of ['Chương / nhóm','Dạng câu','Mức độ','Số câu','Mã'])thead.append(text('th',h));
@@ -133,23 +161,25 @@ function renderMatrix(){
  const issues=doc.questions.flatMap((q,i)=>q.issues.map(x=>'Câu '+(i+1)+': '+x));if(issues.length)t.append(text('pre',issues.join('\n')));
 }
 $('generate').onclick=()=>{
- const area=$('variantList');area.replaceChildren();try{const doc=current(), snapshot={...files},snapshotMain=main;if(!doc.questions.length){toast('Chưa tìm thấy câu hỏi trong tệp chính.');return}
+ const area=$('variantList');area.replaceChildren();latestVariants=[];try{const doc=current(), snapshot={...files},snapshotMain=main;if(!doc.questions.length){toast('Chưa tìm thấy câu hỏi trong tệp chính.');return}
  const n=Math.min(12,Math.max(1,Math.trunc(Number($('variantsCount').value))||1)), seed=$('seed').value||'chd', variants=[];
  const flags={shuffleQuestions:$('vQuestions').checked,shuffleChoices:$('vOptions').checked};
  for(let i=0;i<n;i++){const code=String(i+101),v=makeVariant(doc,{...flags,seed:seed+'-'+code});variants.push({code,...v});
  const card=box('Mã '+code),row=text('div','','row');
  row.append(btn('Tải .tex',()=>download(v.tex,'de-'+code+'.tex')),btn('Đáp án CSV',()=>download(keysCSV(codedKeys(v.keys,code)),'dapan-'+code+'.csv','text/csv;charset=utf-8')));
  card.append(text('p','Seed: '+v.seed+' · '+v.keys.length+' câu'),row);if(v.warnings?.length)card.append(text('p',v.warnings.join(' · ')));area.append(card)}
- const head=box('Tải cả bộ');head.append(btn('ZIP đề và đáp án',()=>{const out=Object.create(null);for(const v of variants){for(const [path,value] of Object.entries(snapshot))if(path!==snapshotMain)out[v.code+'/'+path]=value;out[v.code+'/'+snapshotMain]=v.tex;out[v.code+'/chdtex-dapan.csv']=keysCSV(codedKeys(v.keys,v.code))}download(zip(out),'chdtex-bo-ma-de.zip')}));area.prepend(head);
+ const head=box('Tải cả bộ');const batchStatus=text('p','');batchStatus.setAttribute('role','status');let batchAbort;const batch=btn('Biên dịch cả bộ PDF',async()=>{
+ if(batchAbort){batchAbort.abort();return}
+ const frozenPack={...pack}, controller=new AbortController();batchAbort=controller;batch.textContent='Dừng biên dịch cả bộ';$('generate').disabled=true;const outputs=Object.create(null);let bytes=0;
+ try{const {compile}=await import('./modules/engine.mjs');for(let i=0;i<variants.length;i++){const v=variants[i];batchStatus.textContent='Đang biên dịch mã '+v.code+' ('+(i+1)+'/'+variants.length+')…';
+ const result=await compile({...snapshot,[snapshotMain]:v.tex},snapshotMain,{engine:'pdflatex',packageFiles:frozenPack,signal:controller.signal});
+ bytes+=result.pdf.byteLength;if(bytes>100*1024*1024)throw Error('Bộ PDF vượt 100 MB. Hãy giảm số mã.'); outputs['de-'+v.code+'.pdf']=result.pdf;}
+ download(zip(outputs),'chdtex-bo-de-pdf.zip');batchStatus.textContent='Đã tạo '+variants.length+' bản PDF. Hãy mở kiểm tra trước khi in.';
+ }catch(e){batchStatus.textContent=e.name==='AbortError'?'Đã dừng. Chưa xuất bộ PDF.':'Chưa xuất được bộ PDF: '+e.message+' Hãy biên dịch đề gốc và xem nhật ký.';}
+ finally{batchAbort=null;batch.textContent='Biên dịch cả bộ PDF';$('generate').disabled=false}
+ });head.append(batch,batchStatus);head.append(btn('ZIP đề và đáp án',()=>{const out=Object.create(null);for(const v of variants){for(const [path,value] of Object.entries(snapshot))if(path!==snapshotMain)out[v.code+'/'+path]=value;out[v.code+'/'+snapshotMain]=v.tex;out[v.code+'/chdtex-dapan.csv']=keysCSV(codedKeys(v.keys,v.code))}download(zip(out),'chdtex-bo-ma-de.zip')}));area.prepend(head);latestVariants=variants.map(v=>({code:v.code,keys:v.keys}));
  }catch(e){area.replaceChildren(text('p',e.message,'empty'))}
 };
-function sheet(){const s=$('sheet');s.append(text('h2','PHIẾU TRẢ LỜI · CHDTEX'),text('p','Họ tên: ....................................................................      Lớp: ...........      Mã đề: ...........'));
- const cols=text('div','','columns'), a=text('div'),b=text('div');
- a.append(text('h3','I. Trắc nghiệm'),text('div',Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')+'    ◯ A    ◯ B    ◯ C    ◯ D').join('\n'),'answer cells'),text('h3','III. Trả lời ngắn'),text('div',Array.from({length:6},(_,i)=>(i+1)+'  □ □ □ □').join('\n'),'answer cells'));
- b.append(text('h3','II. Đúng / Sai'));for(let i=1;i<=4;i++){b.append(text('b','Câu '+i),text('div','a) ◯ Đ ◯ S     b) ◯ Đ ◯ S\nc) ◯ Đ ◯ S     d) ◯ Đ ◯ S','answer cells'))}
- cols.append(a,b);s.append(cols);s.querySelectorAll('.cells').forEach(el=>el.style.whiteSpace='pre-wrap');
-}
-$('print').onclick=()=>window.print();$('keyExport').onclick=()=>{try{const doc=current();if(!doc.questions.length)throw Error('Chưa tìm thấy câu hỏi.');download(keysCSV(codedKeys(makeVariant(doc,{seed:'goc',shuffleChoices:false,shuffleQuestions:false}).keys,'Gốc')),'chdtex-dapan-goc.csv','text/csv;charset=utf-8')}catch(e){toast(e.message)}};
 $('backup').onclick=()=>download(backup(files,main),'chdtex-du-an.json','application/json');
 $('restore').onclick=()=>$('restorePick').click();$('restorePick').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>LIMIT*2)throw Error('Tệp sao lưu quá lớn.');const next=restore(await f.text());if(!confirm('Nạp bản sao và thay dự án đang mở?'))return;files=next.files;main=active=next.main;edited();sync();toast('Đã nạp dự án.')}catch(e){toast(e.message)}};
 $('importZip').onclick=()=>$('zipPick').click();
@@ -163,15 +193,111 @@ $('zipPick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
  }catch(e){toast(e.message)}};
 $('zip').onclick=()=>download(zip(files),'chdtex-du-an.zip');
 $('docx').onclick=async()=>{try{const doc=currentForExport();if(!doc.questions.length)throw Error('Chưa tìm thấy khối câu hỏi để xuất Word.');let data=await examDocx(doc,{title:'Đề Toán • ChdTex',solutions:$('docxSol').checked});download(data,'chdtex-de-toan.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document')}catch(e){toast(e.message)}};
-const esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-$('present').onclick=()=>{
- try{const doc=currentForExport();if(!doc.questions.length){toast('Chưa có câu hỏi để xuất.');return}
- const blocks=doc.questions.map((q,i)=>'<article><h2>Câu '+(i+1)+'</h2><p>'+esc(clean(q.stem))+'</p>'+(q.options?'<ol type="A">'+q.options.map(x=>'<li>'+esc(plainOption(x.tex))+'</li>').join('')+'</ol>':'')+'</article>').join('');
- download('<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Đề Toán • ChdTex</title><style>body{max-width:850px;margin:2rem auto;padding:0 1rem;background:#edf5f5;color:#173244;font:16px system-ui}article{background:white;border-radius:12px;padding:15px;margin:12px 0}p{white-space:pre-wrap}small{color:#415c66}</style><h1>Đề Toán • ChdTex</h1><small>Bản trích văn bản TeX, không có đáp án. Dùng PDF để xem công thức và hình đã dàn trang.</small>'+blocks,'chdtex-de-toan.html','text/html;charset=utf-8');
+$('present').onclick=async()=>{try{
+ const doc=currentForExport();if(!doc.questions.length)throw Error('Chưa có câu hỏi để xuất.');
+ const {examSlides}=await import('./modules/slides.mjs');
+ download(examSlides(doc,{title:'Đề Toán · ChdTex',solutions:$('docxSol').checked}),'chdtex-trinh-chieu.html','text/html;charset=utf-8');
+}catch(e){toast(e.message)}};
+let quickURL;
+$('quick').onclick=async()=>{try{
+ const doc=currentForExport();if(!doc.questions.length)throw Error('Chưa có câu hỏi trong khối ex hoặc bt.');
+ const {examSlides}=await import('./modules/slides.mjs');
+ if(quickURL)URL.revokeObjectURL(quickURL);
+ quickURL=URL.createObjectURL(new Blob([examSlides(doc,{title:'Xem nhanh · ChdTex'})],{type:'text/html'}));
+ $('quickFrame').src=quickURL;$('quickView').showModal();
+}catch(e){toast(e.message)}};
+$('quickView').addEventListener('close',()=>{if(quickURL){URL.revokeObjectURL(quickURL);quickURL=''}$('quickFrame').removeAttribute('src')});
+let latestVariants=[];
+const originalKeys=()=>makeVariant(current(),{seed:'goc',shuffleChoices:false,shuffleQuestions:false}).keys;
+import('./modules/sheet.mjs').then(({mountSheet})=>mountSheet($('sheet'),{getKeys:()=>[{code:'Gốc',keys:originalKeys()},...latestVariants],download})).catch(e=>{$('sheet').append(text('p',e.message))});
+let pack=Object.create(null),shelf=[],chosenCode='';
+const dataSize=x=>typeof x==='string'?enc.encode(x).length:x.byteLength;
+const byteName=x=>x>1048576?(x/1048576).toFixed(1)+' MB':Math.max(1,Math.ceil(x/1024))+' KB';
+function packChanged(){const clean=revision===savedRevision;revision++;if(clean)savedRevision=revision;else persist();markPdf();if(pdfUrl)setStatus('Gói đã thay đổi. Hãy biên dịch lại PDF.')}
+function renderPacks(){
+ const area=$('packList');const names=Object.keys(pack).sort((a,b)=>a.localeCompare(b,'vi'));
+ area.replaceChildren(text('h2',names.length?names.length+' tệp đã lưu':'Chưa có gói cá nhân'));
+ $('downloadPack').disabled=!names.length;
+ if(!names.length)area.append(text('p','Chọn các tệp .sty hoặc mở một ZIP chứa chúng. Gói đã thêm sẽ không phải chèn lại vào từng đề.'));
+ for(const n of names){const row=text('div','','pack-row'),caption=text('span');caption.append(text('code',n),document.createTextNode(' · '+byteName(dataSize(pack[n]))));
+ row.append(caption,btn('Gỡ khỏi thư viện',async()=>{if(!confirm('Gỡ '+n+' khỏi thư viện trên máy này?'))return;
+ const next=Object.assign(Object.create(null),pack);delete next[n];
+ try{await store('pack',next);pack=next;renderPacks();packChanged();}catch{toast('Không lưu được thay đổi.')} }));area.append(row)}
+}
+$('importPack').onclick=()=>$('packPick').click();
+$('packPick').onchange=async e=>{
+ const picked=[...e.target.files];e.target.value='';if(!picked.length)return;
+ const next=Object.assign(Object.create(null),pack);
+ const put=(name,value)=>{if(!pathOK(name))return;if(Object.hasOwn(next,name)&&!confirm('Dùng bản mới của '+name+' trong thư viện?'))return;next[name]=value;count++};
+ let count=0;
+ try{
+  let raw=0;for(const f of picked){raw+=f.size;if(raw>LIMIT)throw Error('Tệp nhập vượt giới hạn 30 MB.')}
+  for(const f of picked){
+   if(/\.zip$/i.test(f.name)){const x=await unpack(await f.arrayBuffer());for(const [path,value] of Object.entries(x))put(path,value)}
+   else if(/\.(?:sty|cls|cfg|def|fd|tex|tikz|ttf|otf|enc|map|tfm|vf|bib|png|jpe?g|pdf)$/i.test(f.name))put(f.name,isText(f.name)?await f.text():new Uint8Array(await f.arrayBuffer()));
+  }
+  if(Object.keys(next).length>90||Object.values(next).reduce((s,d)=>s+dataSize(d),0)>LIMIT)throw Error('Thư viện gói vượt giới hạn 90 tệp hoặc 30 MB.');
+  if(!count){toast('Chưa thêm tệp gói nào.');return}
+  await store('pack',next);pack=next;renderPacks();packChanged();toast('Đã lưu '+count+' tệp gói trên máy này.');
  }catch(e){toast(e.message)}
 };
-sheet();mountFigures($('figureMount'),{insert:x=>insert('\n'+x+'\n',true)});
+$('downloadPack').onclick=()=>download(zip(pack),'chdtex-goi-ca-nhan.zip');
+function useTemplate(item){
+ if(stdChanged()&&!confirm('Thay dự án đang mở bằng mẫu này? Hãy sao lưu trước nếu cần.'))return;
+ try{const p=restore(item.value);files=p.files;main=active=p.main;edited();sync();location.hash='editor';toast('Đã mở '+item.name);}
+ catch(e){toast(e.message)}
+}
+function stdChanged(){return !Object.values(samples).includes(files[main]) || Object.keys(files).some(n=>n!==fileLabel&&n!==styleLabel)}
+function renderShelf(){
+ const list=$('shelfList');list.replaceChildren();for(const i of [...shelf,...starters]){
+ const card=box(i.name),row=text('div','','row');
+ card.append(text('span',i.kind==='project'?'Mẫu dự án':'Đoạn mã','tag'),text('p',i.description));
+ row.append(btn(i.kind==='project'?'Mở mẫu':'Chèn mã',()=>i.kind==='project'?useTemplate(i):insert('\n'+i.value+'\n',true)));
+ if(!i.id.startsWith('std-'))row.append(btn('Gỡ',async()=>{if(!confirm('Gỡ mục '+i.name+' khỏi thư viện?'))return;
+  try{const next=shelf.filter(o=>o.id!==i.id);await store('shelf',next);shelf=next;renderShelf()}catch{toast('Không cập nhật được thư viện.')}}));
+ card.append(row);list.append(card);
+ }
+}
+source.addEventListener('select',()=>{chosenCode=source.value.slice(source.selectionStart,source.selectionEnd)});
+source.addEventListener('input',()=>{chosenCode=''});
+async function saveShelf(kind,value){
+ if(!value){toast('Bôi đen một đoạn trong trình soạn rồi mở Mẫu & Đoạn mã.');return}
+ if(kind==='snippet'&&value.length>120000){toast('Đoạn mã quá lớn.');return}
+ const name=prompt(kind==='project'?'Đặt tên cho mẫu':'Đặt tên đoạn mã')?.trim().slice(0,100);
+ if(!name)return;
+ try{const next=[{id:crypto.randomUUID(),kind,name,value,description:'Mục cá nhân'},...shelf];
+ if(next.length>80||JSON.stringify(next).length>LIMIT*2)throw Error('Thư viện đã đạt giới hạn.');
+ await store('shelf',next);shelf=next;renderShelf();toast('Đã lưu '+name+'.');}
+ catch(e){toast(e.message)}
+}
+$('saveTemplate').onclick=()=>saveShelf('project',backup(files,main));
+$('saveSnippet').onclick=()=>saveShelf('snippet',chosenCode);
+$('exportShelf').onclick=()=>download(JSON.stringify({schema:1,items:shelf}),'chdtex-thu-vien.json','application/json');
+$('importShelf').onclick=()=>$('shelfPick').click();
+$('shelfPick').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{
+ if(f.size>LIMIT*2)throw Error('Thư viện quá lớn.');
+ const next=[...readShelf(await f.text()),...shelf];if(next.length>80||JSON.stringify(next).length>LIMIT*2)throw Error('Thư viện đã đạt giới hạn.');
+ await store('shelf',next);shelf=next;renderShelf();toast('Đã nhập thư viện.');
+}catch(e){toast(e.message)}};
+$('bankTex').onclick=()=>$('bankTexPick').click();
+$('bankTexPick').onchange=async e=>{const list=[...e.target.files];e.target.value='';try{
+ if(list.length>100||list.reduce((s,f)=>s+f.size,0)>10*1024*1024)throw Error('Tối đa 100 tệp hoặc 10 MB mỗi lượt nhập.');
+ const input=await Promise.all(list.map(f=>f.text()));
+ await addBank({questions:input.flatMap(s=>parseExam(s).questions)});
+}catch(e){toast(e.message)}};
+$('runConvert').onclick=async()=>{try{const s=$('convertSource').value;if(s.length>250000)throw Error('Văn bản quá dài.');
+ const {textToExam}=await import('./modules/converter.mjs'), result=textToExam(s);
+ $('convertOutput').value=result.tex;$('convertWarnings').textContent=result.warnings.join('\n');$('insertConverted').disabled=$('saveConverted').disabled=!result.tex;
+}catch(e){$('convertWarnings').textContent=e.message}};
+$('convertSource').oninput=()=>{$('convertOutput').value='';$('convertWarnings').textContent='';$('insertConverted').disabled=$('saveConverted').disabled=true};
+$('saveConverted').onclick=()=>download($('convertOutput').value,'chdtex-chuyen-doi.tex');
+$('insertConverted').onclick=()=>insert('\n'+$('convertOutput').value+'\n',true);
+$('moodle').onclick=async()=>{try{const {moodleXML}=await import('./modules/converter.mjs');const {xml,warnings,count}=moodleXML(currentForExport(),{title:'Đề Toán ChdTex'});
+ if(!count){toast(warnings[0]||'Không có câu đủ dữ liệu xuất Moodle.');return}
+ if(warnings.length&&!confirm(warnings.slice(0,8).join('\n')+'\n\nVẫn xuất '+count+' mục Moodle?'))return;
+ download(xml,'chdtex-moodle.xml','application/xml');}catch(e){toast(e.message)}};
+mountFigures($('figureMount'),{insert:x=>insert('\n'+x+'\n',true)});
 sync();route();window.addEventListener('hashchange',route);
 const startingRevision=revision;
-Promise.all([load('project'),load('bank')]).then(([p,b])=>{if(p?.files&&typeof p.files[p.main]==='string'&&revision===startingRevision&&!compiling){files=Object.assign(Object.create(null),p.files);main=active=p.main;sync()}
-if(Array.isArray(b)&&!bank.length)bank=b;route()}).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
+Promise.all([load('project'),load('bank'),load('pack'),load('shelf'),load('matrixQuota')]).then(([p,b,g,l,q])=>{if(p?.files&&typeof p.files[p.main]==='string'&&revision===startingRevision&&!compiling){files=Object.assign(Object.create(null),p.files);main=active=p.main;sync()}
+if(Array.isArray(b)&&!bank.length)bank=b;if(g&&!Object.keys(pack).length)pack=Object.assign(Object.create(null),g);if(Array.isArray(l)&&!shelf.length)shelf=l;if(q&&!Object.keys(matrixQuota).length)matrixQuota=q;route()}).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
