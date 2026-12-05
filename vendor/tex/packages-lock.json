@@ -1,0 +1,158 @@
+{
+  "texLiveYear": 2026,
+  "releaseId": "tl2026-0cc2592f50103429",
+  "files": {
+    "api/texlive/adjustbox": {
+      "size": 13776,
+      "sha256": "bc4336e6e27c2d5bda8bd23a0578718d6b7228fddea85a5524f37e0b56ea9922"
+    },
+    "api/texlive/amsfonts": {
+      "size": 3626284,
+      "sha256": "8fa7a956504020982f0eeace49c2dc65ba7d19f178403030474d85c5709582b1"
+    },
+    "api/texlive/auxhook": {
+      "size": 1684,
+      "sha256": "0e70d2e05e35bccfa19bd94e3e7e8ef9967e766040d8864871ba85f3f79bfd23"
+    },
+    "api/texlive/booktabs": {
+      "size": 2208,
+      "sha256": "a5a9ed5c865f6aad4cd197f189f796f87b272bf9e0ebd2851debca2eef5fb613"
+    },
+    "api/texlive/enumitem": {
+      "size": 13816,
+      "sha256": "1e1c0092c3728b76356a7b106a65134d14371a9b4aa61085cd11f4ce949dcf4b"
+    },
+    "api/texlive/etoolbox": {
+      "size": 8780,
+      "sha256": "ffb21fc7073f9cb89dbc0bd999a98b1e9b7285fc1a46056254d4a167707f0658"
+    },
+    "api/texlive/fontspec": {
+      "size": 27432,
+      "sha256": "78fa48bd8417ff609e30a5d2e473177903f4e7604c353dd559dacb0c8d6de25d"
+    },
+    "api/texlive/framed": {
+      "size": 7908,
+      "sha256": "55e43198fa63236b7f97cfa6b70d141dc0be1976dc385cac3d6cad3f1610ff25"
+    },
+    "api/texlive/geometry": {
+      "size": 8992,
+      "sha256": "bdb2648c523a5cc329dad25c2a45b7022c85b4b0f5c715d3958c6bbb80d69d98"
+    },
+    "api/texlive/gettitlestring": {
+      "size": 2820,
+      "sha256": "cf207d8203fe9a6dadd19b00da188536107ef385827e1f033ff821dde0346ed7"
+    },
+    "api/texlive/hycolor": {
+      "size": 4064,
+      "sha256": "f8728b375fb9e92a7a904d1bab9876b2f230e8cc070447c24ff11781b856c7a8"
+    },
+    "api/texlive/infwarerr": {
+      "size": 2672,
+      "sha256": "24a0de759e69cbf91889aced0445ce47b74e45cd4883fe41f5deffe197761f8c"
+    },
+    "api/texlive/intcalc": {
+      "size": 5464,
+      "sha256": "29a49088da98bf618b66dd9fa904e35a48f779eb420ba2211b79a4cb8a6bb1c2"
+    },
+    "api/texlive/kvoptions": {
+      "size": 7208,
+      "sha256": "c93bd87cfee682ef3ecfaa76b40978174db1ba352fcf58323cf2b8cbf668697a"
+    },
+    "api/texlive/kvsetkeys": {
+      "size": 3592,
+      "sha256": "96016d63dd7498047794adbee9bb849a1e0d9d55f3551780a764c1983c2b1b6d"
+    },
+    "api/texlive/lastpage": {
+      "size": 4784,
+      "sha256": "6e968d2b8fcb2d82ef404a54f39a3bd43714f45cb14986a16f726c39a17af0e4"
+    },
+    "api/texlive/letltxmacro": {
+      "size": 2096,
+      "sha256": "3b2c3bf8e526ea1d7c44a0adfa475a3d8413a5c874a26e80c519e3fa5304d5df"
+    },
+    "api/texlive/lm": {
+      "size": 11944800,
+      "sha256": "6ecafd1f066d189a0688c10572a01d45c231fa236d6ec1cca726ca4eef41e57c"
+    },
+    "api/texlive/oberdiek": {
+      "size": 31916,
+      "sha256": "e3d3626d429bd553624999b79bbd331082defd833bb2187cf4cd836cb399523f"
+    },
+    "api/texlive/pdfescape": {
+      "size": 4268,
+      "sha256": "ffec9fd71668dd2cf7c9043205823cf134e45a77f827c47a641fb42f4b382a39"
+    },
+    "api/texlive/pdftexcmds": {
+      "size": 6332,
+      "sha256": "2c0e5863bd7fea46802a2183e53f3cbeb318fe52bfacce0cd7d1378b907ad615"
+    },
+    "api/texlive/pgf": {
+      "size": 719492,
+      "sha256": "901912098c641860184ec2e1ad53f4bfedfc6a7fbd802d14947bef3d7afa65ee"
+    },
+    "api/texlive/preview": {
+      "size": 6864,
+      "sha256": "91fad28da99be4fee077ea2779f609b341c0d0e1b4816623ab85e635665e32f9"
+    },
+    "api/texlive/refcount": {
+      "size": 3068,
+      "sha256": "cb936ff6207421f1c50646966288f9cbd509e6b852b69c285f87f1090e51d603"
+    },
+    "api/texlive/rerunfilecheck": {
+      "size": 3156,
+      "sha256": "c0209268cb38faf35bf4223fb6c92036142b6f67613e1a394ea94d6ba2fa9bfb"
+    },
+    "api/texlive/standalone": {
+      "size": 12468,
+      "sha256": "6daa00b081106b1c240a11732155287d9933e612f3e9a045ee40824f68b0ba98"
+    },
+    "api/texlive/tcolorbox": {
+      "size": 236636,
+      "sha256": "fbf38b44bccead42f1e99dfaa38c28272406c7e7fb87799fb7239fe116071306"
+    },
+    "api/texlive/tkz-euclide": {
+      "size": 41200,
+      "sha256": "81e12d2d369e24c859c90e8e3ba002c9b537b34d9c3d0cea9410ff2227ccee00"
+    },
+    "api/texlive/tkz-tab": {
+      "size": 7312,
+      "sha256": "1405b52271cb2829c7b851735a393924c9b8feb33e4b266d785a712e8f1f707d"
+    },
+    "api/texlive/tools": {
+      "size": 49524,
+      "sha256": "9c2b38f957eeb55275592700faffeb34b9e6f9e120b5874da5fde262e9fb531c"
+    },
+    "api/texlive/translator": {
+      "size": 28316,
+      "sha256": "012cbe2665ec07486d83ed68c830f3ad7215023370b0f6903ef092622cabbf50"
+    },
+    "api/texlive/unicode-math": {
+      "size": 42260,
+      "sha256": "b942cda7caec4a597f839890af02553aaad319a873579a41e19344a95747633d"
+    },
+    "api/texlive/uniquecounter": {
+      "size": 2300,
+      "sha256": "060cccb2d8ef1f6edd692cf7c21ab1d46a6028f09bfaf48a9d969fa9d2003376"
+    },
+    "api/texlive/varwidth": {
+      "size": 4148,
+      "sha256": "5f29561c292412d17dba78a67b479881d677906630bd270acf4b1d6cf1219aea"
+    },
+    "api/texlive/vntex": {
+      "size": 5391748,
+      "sha256": "529590b2922720f28221e04615eaed586a271338b8eb9251b016b6a019553bca"
+    },
+    "api/texlive/xcolor": {
+      "size": 18300,
+      "sha256": "081d28d119901fca408b82a4c12862ed829e45f14a8678034ef02f8ecfd5da54"
+    },
+    "api/texlive/xifthen": {
+      "size": 2120,
+      "sha256": "cf258f495b54242ff007f9ae76a8700d5a72b91369c8dbceff4a749034cce290"
+    },
+    "api/texlive/xkeyval": {
+      "size": 9108,
+      "sha256": "b9ff864c4f6e029b20c4f15f26a378bc9c089016225d4e19949af939259e0161"
+    }
+  }
+}

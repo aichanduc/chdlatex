@@ -1,0 +1,8 @@
+import {cp,mkdir,rm,writeFile,readdir} from 'node:fs/promises';
+const files=['index.html','style.css','mark.svg','app.mjs','modules','vendor'];
+const root=new URL('../',import.meta.url);
+const dist=new URL('dist/',root);
+await rm(dist,{recursive:true,force:true});await mkdir(dist);
+for(const name of files)await cp(new URL(name,root),new URL(name,dist),{recursive:true,filter:src=>!src.endsWith('.pending')&&!src.includes('/node_modules/')});
+await writeFile(new URL('.nojekyll',dist),'');
+console.log('Build ready: '+(await readdir(dist)).join(', '));

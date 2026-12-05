@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>ChdTex engine smoke test</title>
+<h1>ChdTex engine smoke test</h1>
+<p>Use via HTTP. Testing Vietnamese, TikZ, virtual project files, and failed compilation.</p>
+<pre id="result" role="status">Initializing…</pre>
+<script type="module">
+import {compile} from '../../modules/engine.mjs';
+const out = document.querySelector('#result');
+const show = message => out.textContent += '\n'+message;
+const query = new URL(location.href).searchParams;
+const testName = query.get('engine')||'pdflatex';
+const preamble = testName === 'xelatex' ? (query.has('noFontspec') ? '' : String.raw`\usepackage{fontspec}
+\setmainfont{Latin Modern Roman}`) : String.raw`\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}`;
+const main = String.raw`\documentclass{article}
+` + preamble + String.raw`
+\usepackage{tikz}
+\usepackage{customtest}
+\begin{document}
+\section*{Đề Toán: Khảo sát hàm số}
+\customtest
+\input{lesson}
+\begin{tikzpicture}
+\draw[blue,thick,domain=-2:2,samples=120] plot (\x,{\x*\x/4});
+\end{tikzpicture}
+\end{document}
+`;
+let files = {
+  'main.tex': main,
+  'customtest.sty': new Blob([String.raw`\ProvidesPackage{customtest}
+\newcommand{\customtest}{Gói nội bộ hoạt động.}`]),
+  'lesson.tex': String.raw`Đồ thị của hàm số $y=x^2$.`,
+};
+if (query.has('studio')) {
+ const {samples, chdExam} = await import('../../modules/samples.mjs');
+ files = {'main.tex': samples.exam, 'chdexam.sty': chdExam};
+}
+try {
+ const {pdf, log} = await compile(files,'main.tex',{engine:testName,onStatus:show,timeoutMs:180000});
+ if (new TextDecoder().decode(pdf.slice(0,5))!=='%PDF-') throw new Error('Missing PDF signature');
+ window.qaPdf = Array.from(pdf);
+ window.qaLog = log;
+ let expectedError;
+ try {
+  await compile({'main.tex':String.raw`\documentclass{article}\begin{document}\thisdoesnotexist\end{document}`},'main.tex',{engine:testName});
+ } catch(error) { expectedError = /Undefined control sequence/i.test(error.log||error.message); }
+ if(!expectedError) throw new Error('Expected undefined control sequence');
+  const abort = new AbortController();
+ const hanging = compile({'main.tex':String.raw`\documentclass{article}\begin{document}\loop\iftrue\repeat\end{document}`}, 'main.tex', {engine:testName, signal:abort.signal});
+ setTimeout(()=>abort.abort(),120);
+ let aborted = false;
+ try { await hanging; } catch(error) { aborted = error.name === 'AbortError'; }
+ if (!aborted) throw new Error('Expected AbortError while stopping a compile.');
+ window.qaDone = {success:true,size:pdf.length, engine:testName, aborted};
+ show(JSON.stringify(window.qaDone));
+} catch(error) {
+ window.qaDone = {success:false,error:error.message,log:error.log||''};
+ show(JSON.stringify(window.qaDone));
+}
+</script>

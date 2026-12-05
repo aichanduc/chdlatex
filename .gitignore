@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+*.pdf
+*.log
+__pycache__/
+vendor/tex/releases/
+*.pending
+dist/
