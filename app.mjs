@@ -29,7 +29,7 @@ function edited(){revision++;updateSourceMode();$('jumpError').hidden=true;markP
 function download(data,name,mime='text/plain;charset=utf-8'){const blob=data instanceof Blob?data:new Blob([data],{type:mime});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 
-let pack=Object.create(null),shelf=[],chosenCode='', studioLoading;
+let pack=Object.create(null),shelf=[],chosenCode='', studioLoading, aiLoading;
 const builtins={'chdexam.sty':chdExam,'slashbox.sty':String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{slashbox}[2026/12/05 ChdTex compatibility shim using diagbox]
 \RequirePackage{diagbox}
@@ -56,11 +56,23 @@ function sync(){
  $('remove').disabled=active===main;count();updateSourceMode();
 }
 function route(){
- let id=location.hash.slice(1);if(id==='studio')id='figures';if(!['editor','figures','tools','templates','packages','learn'].includes(id))id='editor';
+ let id=location.hash.slice(1);if(id==='studio')id='figures';if(!['editor','figures','tools','templates','packages','learn','ai'].includes(id))id='editor';
  document.querySelectorAll('.page').forEach(n=>n.hidden=n.id!==id);
  document.querySelectorAll('[data-page]').forEach(n=>{if(n.dataset.page===id){n.setAttribute('aria-current','page');$('breadcrumb').textContent=n.textContent.replace(n.querySelector('i').textContent,'').trim()}else n.removeAttribute('aria-current')});
  if(id==='packages')renderPacks();if(id==='templates')renderShelf();
+ if(id==='ai'&&!aiLoading)aiLoading=import('./modules/ai-studio.mjs?v=0.5.0').then(({mountAI})=>mountAI($('aiTools'),{
+  onOpen:openAIFile,
+  onDownload:code=>download(code,'chdtex-ban-nhap-ai.tex')
+ })).catch(e=>{aiLoading=null;$('aiTools').replaceChildren(text('p','Chưa mở được AI → LaTeX. '+e.message,'panel pad'));});
  if(id==='figures'&&!studioLoading)studioLoading=import('./modules/tikz-studio.mjs?v=0.4.0').then(({mountTikzStudio})=>mountTikzStudio($('studio-root'),{onInsert:s=>insertBody(s,{tikz:true})})).catch(e=>{studioLoading=null;$('studio-root').replaceChildren(text('p','Chưa mở được xưởng TikZ: '+e.message));});
+}
+async function openAIFile(code){
+ await ready;
+ if(Object.keys(files).length>=120||Object.values(files).reduce((n,v)=>n+dataSize(v),0)+dataSize(code)>LIMIT)throw Error('Dự án đã gần mức giới hạn. Hãy tải mã .tex thay vì thêm tệp.');
+ let newName='ai-ban-nhap.tex';
+ for(let i=2;Object.hasOwn(files,newName);i++)newName='ai-ban-nhap-'+i+'.tex';
+ files[newName]=code;main=active=newName;sync();edited();location.hash='editor';
+ requestAnimationFrame(()=>source.focus());toast('Đã mở '+newName+'. Tệp cũ vẫn còn trong dự án. Hãy kiểm tra trước khi biên dịch.');
 }
 function insert(s){
  if(source.disabled){toast('Chọn tệp văn bản trước khi chèn.');return}
@@ -282,4 +294,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.4.1').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.5.0').catch(()=>{});

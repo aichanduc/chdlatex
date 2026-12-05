@@ -4,6 +4,7 @@ Xưởng LaTeX & TikZ tiếng Việt, chạy trong trình duyệt. [Mở ChdTex]
 - **Soạn LaTeX:** dán văn bản TeX, một hình TikZ hoặc lệnh vẽ rời, rồi nhấn **Biên dịch PDF**. ChdTex bọc mã lúc biên dịch; tài liệu đã có `\documentclass` được giữ nguyên. Dùng **Hiện mã đầy đủ** khi muốn ghi phần khai báo vào tệp. Có quản lý nhiều tệp, nhật ký lỗi, dừng biên dịch và SyncTeX để đi giữa PDF và mã.
 - **Mẫu & Đoạn mã:** tìm mẫu tài liệu, công thức, bảng, hình và sơ đồ. Có mẫu sổ tay A4 lấy cảm hứng từ cấu trúc MAIN3 và mẫu PDF TikZ cắt sát hình. Xem mã trước khi mở; lưu mẫu riêng. **Học LaTeX** cho thử ví dụ và ghép phân số, căn, hệ phương trình, ma trận, bảng, danh sách từ biểu mẫu.
 - **Hình học & TikZ:** dựng, chỉnh và ghép nhiều lớp hình, nhập tham số đồ thị, xoay hình chiếu không gian và xuất TikZ, SVG, JSON. Có thể chèn TikZ vào dự án đang mở. Đây là trình dựng dựa trên mẫu, không phải hệ hình học ràng buộc hay trình phân tích TikZ nhập vào. Đồ thị xem trước và mã xuất dùng đường mẫu số; cần rà lại miền, cận và các điểm đặc biệt.
+- **AI → LaTeX:** tạo mã từ văn bản, ảnh, PDF hoặc Word .docx, dùng khóa cá nhân của Google Gemini, OpenRouter hoặc DeepSeek. Duyệt kết quả, mở thành tệp mới hoặc tải .tex.
 - **Lưu & xuất:** dữ liệu dự án và gói riêng ở trình duyệt. Tải ZIP/JSON để giữ bản sao. Bản ZIP dành cho TeX trên máy có hướng dẫn; ChdTex không tự cài hay chạy chương trình bên ngoài.
 
 Bấm nút **Menu công cụ** để thu/mở cột trái. Trên điện thoại, chọn mục hoặc bấm vùng tối để đóng menu.
@@ -22,3 +23,10 @@ python3 -m http.server 8080 --directory dist
 Mở http://localhost:8080/. Build tải và kiểm SHA-256 bộ máy và các tài nguyên đã ghim. GitHub Pages triển khai thư mục `dist/` bằng workflow của repo. Vercel có thể dùng lệnh build và thư mục đầu ra tương tự.
 
 Mã nguồn, ảnh và PDF không gửi tới máy chủ để biên dịch. Tài nguyên bộ máy tải từ cùng hosting; tên gói cần tìm có thể xuất hiện trong nhật ký HTTP. Sau lần tải đầu, các tài nguyên đã cache có thể dùng ngoại tuyến, tùy dung lượng trình duyệt. Không hỗ trợ XeLaTeX/LuaLaTeX trực tiếp trên web, shell escape hay tất cả gói TeX tùy chỉnh.
+
+## AI → LaTeX: dữ liệu nào được gửi?
+- Có thể tách lớp chữ PDF hoặc đọc Word .docx tại chỗ. Phần chữ đã duyệt là phần được gửi; Word gốc không được tải lên. Tính năng tách cục bộ không OCR bản scan, không giữ đầy đủ định dạng Word và không gửi hình nhúng Word.
+- Chế độ ảnh/PDF trực tiếp gửi đúng một tệp đã chọn tới nhà cung cấp khi người dùng xác nhận. Chọn model có thị giác cho ảnh; với PDF dùng Gemini hoặc OpenRouter (chế độ PDF gốc phụ thuộc model). Kết nối DeepSeek không gửi PDF nguyên tệp.
+- Khóa gửi thẳng tới API đã chọn, không vào URL, ZIP, kho LaTeX, log hay máy chủ ChdTex. Chỉ lưu khóa nếu bật checkbox, trong bộ nhớ cục bộ của trình duyệt, không mã hóa. Dùng khóa riêng có giới hạn chi phí và không lưu trên máy dùng chung. Nút Xóa khóa gỡ khóa đã lưu cho nhà cung cấp đang chọn.
+- Không tự biên dịch mã AI. Đối chiếu công thức, tọa độ, tỉ lệ, nhãn và những chỗ không rõ trước khi chạy. Kết quả TikZ không phải bản vẽ được đo chính xác từ ảnh.
+- Trang Pages không có proxy để xử lý CORS hoặc bỏ qua giới hạn của API. Model, quyền truy cập và giá phụ thuộc tài khoản. [Gemini](https://ai.google.dev/gemini-api/docs/document-processing) · [OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/pdfs) · [DeepSeek](https://api-docs.deepseek.com/).

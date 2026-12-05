@@ -24,7 +24,7 @@ async function compile(expected='success'){
 }
 try{
  await page.setViewport({width:1440,height:980});await page.goto(base,{waitUntil:'networkidle0'});
- assert.equal(await page.$$eval('nav [data-page]',x=>x.length),6);
+ assert.equal(await page.$$eval('nav [data-page]',x=>x.length),7);
  assert.equal(await page.$('#matrix,#bank,#variants,#omr'),null);
  assert.ok(await opened());
  await page.click('#navToggle');await page.waitForFunction(()=>document.querySelector('#sidebar').inert);
