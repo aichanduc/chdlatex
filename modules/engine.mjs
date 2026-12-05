@@ -144,7 +144,7 @@ export async function compile(files, main = 'main.tex', options = {}) {
         const hints = [/not found|missing|cannot find/i.test((result.error ?? '') + '\n' + (result.log ?? '')) ? 'Nếu thiếu gói riêng, hãy thêm tệp .sty và các tệp phụ thuộc vào dự án.' : '', result.error || 'TeX không tạo được PDF. Xem nhật ký biên dịch.'].filter(Boolean);
         throw engineError(hints.join(' '), [result.log, ...engineMessages].filter(Boolean).join('\n'));
       }
-      return {pdf: result.pdf, log: result.log || 'Biên dịch thành công.', engine: 'pdflatex'};
+      return {pdf: result.pdf, log: result.log || 'Biên dịch thành công.', engine: 'pdflatex', syncTeX: result.syncTexData || null};
     } catch (error) {
       if (error.name === 'AbortError' || error.log) throw error;
       if (session?.compiler === compiler) {

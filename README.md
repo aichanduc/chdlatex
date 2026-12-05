@@ -7,8 +7,8 @@ Xưởng LaTeX tiếng Việt cho giáo viên Toán. Ứng dụng tĩnh, mã đ�
 Cần phục vụ qua HTTP, không mở bằng `file://`:
 
 ```sh
-node tools/fetch-engine.mjs
-python3 -m http.server 8080
+npm run build
+python3 -m http.server 8080 --directory dist
 # Mở http://localhost:8080/
 ```
 
@@ -31,7 +31,7 @@ Dự án dựng sẵn chỉ dùng `chdexam.sty` để minh họa cú pháp; đâ
 
 Parser không chạy macro LaTeX. Gói tùy biến/cú pháp lạ cần duyệt. Đọc lại đề và đáp án sau khi trộn; nội dung có các cụm “tất cả đáp án trên” hoặc phụ thuộc thứ tự nên khóa bằng %[giuy]. Không dùng HTML như một hệ thống thi an toàn.
 
-Chưa có tích hợp OMR camera, đồng bộ Drive, OCR/AI, cầu nối TeX desktop, đồng bộ điểm từ PDF sang con trỏ nguồn, kho đề/đa mẫu của bên ngoài hoặc tính năng cộng tác. Không có cam kết tương thích tuyệt đối với mọi gói TeX.
+Không tương thích mặc định với phiếu OMR bên ngoài và chưa có chấm ảnh hàng loạt, cầu nối TeX tự động trên máy hoặc tính năng cộng tác. Không có cam kết tương thích tuyệt đối với mọi gói TeX.
 
 ## Triển khai
 
@@ -57,3 +57,15 @@ Vào **Gói LaTeX** → **Thêm .sty / .cls / ZIP**. Các tệp được lưu tr
 - Chuyển văn bản có số câu và đáp án rõ ràng thành LaTeX, không dùng AI. Moodle XML nhập được các dạng thông dụng; các mệnh đề Đ/S tách riêng không giữ cách tính điểm nhóm.
 - Trình chiếu HTML ngoại tuyến sử dụng MathML cho công thức phổ biến, có hẹn giờ và ghi chú. Bản học sinh không chứa đáp án được tách bởi trình phân tích; không đưa bản giáo viên cho học sinh. Dùng PDF cho hình TikZ và bảng phức tạp.
 - Biên dịch nhiều mã ra PDF và tải ZIP. In phiếu A4 tùy chỉnh, chấm theo CSV của bộ câu trả lời và khóa đáp án phù hợp (không quét phiếu ảnh).
+
+## ChdTex 0.3
+
+- **Đọc phiếu ảnh:** ở mục Phiếu trả lời, dùng **mẫu bốn mốc riêng của ChdTex**, không phải mẫu phiếu in tùy chỉnh hay mẫu S.Tex. In 100%, chụp ảnh toàn trang, chọn bốn mốc và kiểm tra ô mờ/đánh kép. TLN nhập tay. Chỉ dùng điểm sau khi giáo viên duyệt; nhận dạng được kiểm tra với ảnh kết xuất từ bản in và mô phỏng góc chụp, chưa thực nghiệm trên ảnh điện thoại thật.
+- **OCR:** ảnh JPG/PNG/WebP xử lý trên thiết bị bằng Tesseract (Việt/Anh), người dùng duyệt trước khi đưa vào ô chuyển đổi. Không đọc tốt chữ viết tay hay tự tạo công thức LaTeX chính xác.
+- **Gemini, tùy chọn:** chỉ gửi văn bản trong ô chuyển đổi khi người dùng bấm và xác nhận. Dùng API key của người dùng, nhập trực tiếp tại UI; khóa không lưu và không gửi ngoài Google Gemini API. Có thể tính phí theo tài khoản. Kiểm thử giả lập; không xác nhận tài khoản thật hoặc mô hình mặc định luôn khả dụng.
+- **Drive, tùy chọn:** dùng OAuth Web Client ID do chủ dự án tạo, bật Google Drive API, thiết lập consent screen và thêm origin `https://aichanduc.github.io` (không có đường dẫn `/chdlatex/`). ChdTex xin quyền `drive.file`, chỉ liệt kê/đọc những bản sao đã tạo qua ứng dụng. Không tự đồng bộ; mỗi lượt gửi hoặc nạp đều theo thao tác của người dùng. Kiểm thử API giả lập; cần Client ID và tài khoản thử để kiểm chứng Google thực. [Google Identity](https://developers.google.com/identity/oauth2/web/guides/use-token-model) · [Quyền Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth).
+- **PDF ↔ mã:** sau khi biên dịch, nút **PDF ↔ mã** mở trình xem có SyncTeX; bấm vào chữ/công thức để về dòng nguồn. **Dòng này → PDF** đánh dấu vị trí trang. Dòng khai báo/chú thích và phần sinh bởi macro có thể không định vị chính xác.
+- **TeX trên máy:** **Nhập & Xuất → Chuẩn bị ZIP cho TeX trên máy**, chọn pdfLaTeX, XeLaTeX hay LuaLaTeX, chọn có kèm gói cá nhân không. ZIP có hướng dẫn; chạy bằng bộ TeX cài sẵn. ChdTex không mở cổng hay khởi chạy lệnh từ trình duyệt.
+- **Không mạng:** trình duyệt hỗ trợ Service Worker có thể giữ giao diện và bộ máy đã tải. Lần đầu biên dịch/OCR hoặc cần gói mới vẫn cần mạng; không phải toàn bộ TeX Live đã được tải về.
+
+Các tính năng thử nghiệm không áp dụng trực tiếp cho chấm thi chính thức. Luôn duyệt phiếu, khóa đáp án, bản xuất học sinh và PDF trước khi dùng.

@@ -6,3 +6,5 @@ __pycache__/
 vendor/tex/releases/
 *.pending
 dist/
+vendor/pdf/runtime/
+vendor/ocr/runtime/

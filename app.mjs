@@ -7,7 +7,7 @@ import {readShelf,starters} from './modules/shelf.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex', styleLabel='chdexam.sty';
-let files=Object.assign(Object.create(null),{[fileLabel]:samples.exam,[styleLabel]:chdExam}), main=fileLabel, active=main, bank=[], pdfUrl='',pdfTitle='',saving,timer,compiling,abortController,revision=0,savedRevision=0,pdfRevision=-1;
+let files=Object.assign(Object.create(null),{[fileLabel]:samples.exam,[styleLabel]:chdExam}), main=fileLabel, active=main, bank=[], pdfUrl='',pdfTitle='',saving,timer,compiling,abortController,revision=0,savedRevision=0,pdfRevision=-1,syncResult=null,errorLine=0,errorPath=null;
 const setStatus=(message,kind='')=>{$('status').textContent=message;$('status').dataset.kind=kind};
 function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3900)}
 function flush(){
@@ -22,8 +22,9 @@ function markPdf(){
  const stale=pdfRevision!==revision;
  $('oldPdf').hidden=!pdfUrl||!stale;
  $('openPdf').disabled=$('downloadPdf').disabled=!pdfUrl||stale;
+ $('syncOpen').disabled=$('syncLine').disabled=!syncResult?.syncTeX||stale;
 }
-function edited(){revision++;markPdf();if(pdfUrl)setStatus('Bản PDF đang xem không chứa các thay đổi mới. Hãy biên dịch lại.');persist()}
+function edited(){revision++;$('jumpError').hidden=true;markPdf();if(pdfUrl)setStatus('Bản PDF đang xem không chứa các thay đổi mới. Hãy biên dịch lại.');persist()}
 function download(data,name,mime='text/plain;charset=utf-8'){const blob=data instanceof Blob?data:new Blob([data],{type:mime});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 function sync(){
@@ -84,14 +85,14 @@ async function compileNow(){
  const s=files[main];if(!s||!s.trim()){setStatus('Tệp chính chưa có nội dung.','error');return}
  if(!/\\documentclass\b/.test(s)){setStatus('Tệp chính thiếu \\documentclass. Hãy chọn “Bọc thành tài liệu” nếu chỉ đang soạn các câu hỏi.','error');return}
  compiling=true;abortController=new AbortController();const signal=abortController.signal,rev=revision,entry=main,fs={...files};
- $('compile').textContent='■ Dừng biên dịch';$('log').textContent='';$('logbox').open=false;setStatus('Đang khởi tạo bộ TeX… lần đầu có thể chậm hơn.');
+ $('compile').textContent='■ Dừng biên dịch';$('log').textContent='';$('jumpError').hidden=true;errorLine=0;errorPath=null;$('logbox').open=false;setStatus('Đang khởi tạo bộ TeX… lần đầu có thể chậm hơn.');
  try{
   const {compile}=await import('./modules/engine.mjs');
   if(signal.aborted)throw new DOMException('Đã dừng','AbortError');
   const result=await compile(fs,entry,{engine:$('engine').value,packageFiles:{...pack},onStatus:m=>{if(!signal.aborted)setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
-  pdf(result.pdf,entry,rev);$('log').textContent=result.log||'Biên dịch thành công.';
+  syncResult={pdf:result.pdf,syncTeX:result.syncTeX,paths:Object.keys(fs)};pdf(result.pdf,entry,rev);$('log').textContent=result.log||'Biên dịch thành công.';
   setStatus(rev===revision?'Biên dịch thành công. PDF sẵn sàng để xem hoặc tải.':'Đã biên dịch bản trước khi chỉnh sửa. Bấm biên dịch lại để cập nhật.','success');
- }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{$('log').textContent=[e.message,e.log].filter(Boolean).join('\n\n');$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
+ }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{$('log').textContent=[e.message,e.log].filter(Boolean).join('\n\n');if(rev===revision){const log=e.log||'';const m=log.match(/(?:^|\n)l\.(\d+)/)||log.match(/(?:^|\n)[^\n:]+\.tex:(\d+):/i);if(m){errorLine=Number(m[1]);errorPath=entry;$('jumpError').hidden=false;}}$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
  finally{compiling=false;abortController=null;$('compile').textContent='▶ Biên dịch PDF'}
 }
 $('compile').onclick=compileNow;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!$('editor').hidden){e.preventDefault();if(!compiling)compileNow()}});
@@ -208,7 +209,39 @@ $('quick').onclick=async()=>{try{
 }catch(e){toast(e.message)}};
 $('quickView').addEventListener('close',()=>{if(quickURL){URL.revokeObjectURL(quickURL);quickURL=''}$('quickFrame').removeAttribute('src')});
 let latestVariants=[];
+function jumpEditor(path,line){
+ if(!Object.hasOwn(files,path)||typeof files[path]!=='string'||!line||line<1)return false;
+ active=path;sync();location.hash='editor';
+ const list=source.value.split('\n');if(line>list.length)return false;
+ const start=list.slice(0,line-1).reduce((n,s)=>n+s.length+1,0);
+ setTimeout(()=>{source.focus();source.setSelectionRange(start,start+list[line-1].length);source.scrollTop=Math.max(0,(line-3)*parseFloat(getComputedStyle(source).lineHeight));},25);
+ toast(path+' · dòng '+line);return true;
+}
+$('jumpError').onclick=()=>{if(errorLine&&errorPath)jumpEditor(errorPath,errorLine)};
+let openPdfSync;
+async function showSync(useLine){if(!syncResult?.syncTeX||pdfRevision!==revision)return;
+ if(!openPdfSync){const {mountPdfSync}=await import('./modules/pdfsync.mjs');openPdfSync=mountPdfSync($('syncDialog'),{onLine:(path,line)=>jumpEditor(path,line)})}
+ const focus=useLine?{path:active,line:source.value.slice(0,source.selectionStart).split('\n').length}:null;
+ await openPdfSync({...syncResult,focus});
+}
+$('syncOpen').onclick=()=>showSync(false).catch(e=>toast(e.message));$('syncLine').onclick=()=>showSync(true).catch(e=>toast(e.message));
+$('desktopExport').onclick=()=>$('desktopDialog').showModal();
+$('goDesktop').onclick=async()=>{try{const {exportDesktopProject}=await import('./modules/desktop.mjs');const r=exportDesktopProject(files,main,{engine:$('desktopEngine').value,packageFiles:$('desktopPack').checked?pack:undefined});
+ download(r.bytes,r.filename);$('desktopDialog').close();}catch(e){toast(e.message)}};
 const originalKeys=()=>makeVariant(current(),{seed:'goc',shuffleChoices:false,shuffleQuestions:false}).keys;
+const getAllKeys=()=>[{code:'Gốc',keys:originalKeys()},...latestVariants];
+const toolPanel=(file,id,fn)=>file.then(fn).catch(e=>{const panel=$(id);panel.replaceChildren(text('p','Chưa mở được công cụ. '+e.message));});
+toolPanel(import('./modules/omr.mjs'),'omrPhoto',({mountOMR})=>mountOMR($('omrPhoto'),{getKeys:getAllKeys,download}));
+toolPanel(import('./modules/ocr.mjs'),'ocrPanel',({mountOCR})=>mountOCR($('ocrPanel'),{onText:value=>{
+ if($('convertSource').value.trim()&&!confirm('Thay văn bản đang nhập bằng kết quả OCR đã duyệt?'))return false;
+ $('convertSource').value=value;$('convertSource').dispatchEvent(new Event('input'));$('convertSource').focus();
+}}));
+toolPanel(import('./modules/ai.mjs'),'geminiPanel',({mountGemini})=>mountGemini($('geminiPanel'),{getText:()=>$('convertSource').value,onText:value=>{
+ $('convertSource').value=value;$('convertSource').dispatchEvent(new Event('input'));$('convertSource').focus();
+}}));
+toolPanel(import('./modules/drive.mjs'),'drivePanel',({mountDrive})=>mountDrive($('drivePanel'),{getBackup:()=>backup(files,main),restoreBackup:raw=>{
+ const next=restore(raw);files=next.files;main=active=next.main;edited();sync();location.hash='editor';
+}}));
 import('./modules/sheet.mjs').then(({mountSheet})=>mountSheet($('sheet'),{getKeys:()=>[{code:'Gốc',keys:originalKeys()},...latestVariants],download})).catch(e=>{$('sheet').append(text('p',e.message))});
 let pack=Object.create(null),shelf=[],chosenCode='';
 const dataSize=x=>typeof x==='string'?enc.encode(x).length:x.byteLength;
@@ -301,3 +334,5 @@ sync();route();window.addEventListener('hashchange',route);
 const startingRevision=revision;
 Promise.all([load('project'),load('bank'),load('pack'),load('shelf'),load('matrixQuota')]).then(([p,b,g,l,q])=>{if(p?.files&&typeof p.files[p.main]==='string'&&revision===startingRevision&&!compiling){files=Object.assign(Object.create(null),p.files);main=active=p.main;sync()}
 if(Array.isArray(b)&&!bank.length)bank=b;if(g&&!Object.keys(pack).length)pack=Object.assign(Object.create(null),g);if(Array.isArray(l)&&!shelf.length)shelf=l;if(q&&!Object.keys(matrixQuota).length)matrixQuota=q;route()}).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
+
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js').catch(()=>{});
