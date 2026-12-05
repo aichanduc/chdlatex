@@ -9,5 +9,4 @@ dist/
 vendor/pdf/runtime/
 vendor/ocr/runtime/
 
-packages/ctan-tkz-linknodes.zip
 packages/tkz-linknodes.sty
