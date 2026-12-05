@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {prepareLatex} from '../modules/latex-input.mjs';
+const t=String.raw;
+
+test('standalone LaTeX is not modified at all',()=>{
+ const src=t`% opening line
+\documentclass[12pt]{article}
+\begin{document}\input{content}\end{document}`;
+ const result=prepareLatex(src);
+ assert.equal(result.mode,'document');
+ assert.equal(result.source,src);
+ assert.equal(result.prefixLines,0);
+ assert.equal(result.toOriginalLine(2),2);
+ assert.equal(result.toEffectiveLine(2),2);
+});
+
+test('raw TikZ drawing with false markers in comments becomes a single picture with recoverable line numbers',()=>{
+ const src=t`% \documentclass{article}, \begin{tikzpicture}
+\draw[->,>=Stealth] (0,0)--(2,0);
+\node at (1,1) {Đồ thị};
+\fill[red] (0,0) circle (2pt);`;
+ const result=prepareLatex(src);
+ assert.equal(result.mode,'tikz-commands');
+ assert.match(result.source,/\\usepackage\[T5\]\{fontenc\}/);
+ assert.equal(result.source.match(/^\\begin\{tikzpicture\}$/gm).length,1);
+ assert.match(result.source,/\\usetikzlibrary\{arrows\.meta\}/);
+ assert.equal(result.toOriginalLine(result.toEffectiveLine(4)),4);
+ assert.equal(result.toOriginalLine(1),null);
+ assert.equal(result.toOriginalLine(result.lineMap.length-1),null);
+});
+
+test('existing TikZ environment stays intact, package instructions stay ahead of document start',()=>{
+ const src=t`\usepackage{tikz}
+\usetikzlibrary{calc}
+\begin{tikzpicture}
+\draw (0,0)--(1,1);
+\end{tikzpicture}`;
+ const result=prepareLatex(src);
+ assert.equal(result.mode,'tikzpicture');
+ assert.equal(result.source.match(/\\usepackage\{tikz\}/g).length,1);
+ assert.equal(result.source.match(/\\begin\{tikzpicture\}/g).length,1);
+ assert.ok(result.source.includes(t`\usetikzlibrary{calc}
+\begin{document}
+\begin{tikzpicture}`));
+ for(let i=1;i<=5;i++) assert.equal(result.toOriginalLine(result.toEffectiveLine(i)),i);
+});
+
+test('snippet with its own document boundaries keeps them and receives only a preamble',()=>{
+ const src=t`\usepackage{amsmath}
+\begin{document}
+Tiếng Việt, $x^2 >1$.
+\end{document}`;
+ const result=prepareLatex(src);
+ assert.equal(result.mode,'body');
+ assert.equal(result.source.match(/\\begin\{document\}/g).length,1);
+ assert.equal(result.source.match(/\\end\{document\}/g).length,1);
+ assert.equal(result.source.match(/\\usepackage\{amsmath\}/g).length,1);
+ assert.equal(result.toOriginalLine(result.toEffectiveLine(3)),3);
+});
+
+test('explicit style packages and available private styles are honored without duplication',()=>{
+ const src=t`\begin{ex}
+Bảng biến thiên $\mathbb R$. 
+\choice{1}{\True 0}{2}{3}
+\end{ex}`;
+ let out=prepareLatex(src,{packages:{'ex_test.sty':'private style','chdexam.sty':'fallback'}});
+ assert.match(out.source,/\\usepackage\{ex_test\}/);
+ assert.ok(!out.source.includes('chdexam'));
+ assert.ok(!out.source.includes('fontenc'));
+ out=prepareLatex(src,{packages:['chdexam.sty']});
+ assert.match(out.source,/\\usepackage\{chdexam\}/);
+ assert.match(out.source,/\\usepackage\[T5\]\{fontenc\}/);
+ assert.deepEqual(prepareLatex(src).missingPackages,['ex_test']);
+});
+
+test('legacy slashbox gets the official diagbox compatibility unless supplied locally',()=>{
+ const src=t`\begin{tabular}{cc}
+\slashbox{A}{B}& \verb|\usepackage{fake}|
+\end{tabular}`;
+ const one=prepareLatex(src);
+ const two=prepareLatex(src,{packages:{'slashbox.sty':'private style'}});
+ assert.deepEqual(one.missingPackages,[]);
+ assert.match(one.source,/\\usepackage\{diagbox\}/);
+ assert.deepEqual(two.missingPackages,[]);
+ assert.match(two.source,/\\usepackage\{slashbox\}/);
+});
+
+test('multiline optional braces and same-line source map are preserved',()=>{
+ const src=t`\usepackage[
+  flavor={a[b]c}
+]{example}\draw (0,0)--(1,1);`;
+ const result=prepareLatex(src);
+ assert.equal(result.mode,'tikz-commands');
+ assert.match(result.source,/\]\{example\}\n\\begin\{document\}\n\\begin\{tikzpicture\}\n\\draw/);
+ assert.equal(result.toOriginalLine(result.toEffectiveLine(3)),3);
+ assert.equal(result.lineMap.filter(x=>x===3).length,2);
+});
+
+test('standard graph and geometry packages auto-load while private linknodes is advisory',()=>{
+ const graph=prepareLatex(t`\begin{axis}\addplot{x^2};\end{axis}`);
+ assert.equal(graph.mode,'tikz-commands');
+ assert.ok(graph.loadedPackages.includes('pgfplots'));
+ assert.match(graph.source,/\\begin\{tikzpicture\}/);
+ const combined=prepareLatex(t`\tkzDefPoint(0,0){A}
+\tkzTabInit{$x$/1}{$0$,$1$}
+\AddNode`);
+ assert.ok(combined.loadedPackages.includes('tkz-euclide'));
+ assert.ok(combined.loadedPackages.includes('tkz-tab'));
+ assert.deepEqual(combined.missingPackages,['tkz-linknodes']);
+});
+
+test('body with explicit document delimiters and bare drawing gets one picture without duplicate delimiters',()=>{
+ const src=t`\begin{document}\draw (0,0)--(1,0);\end{document}`;
+ const r=prepareLatex(src);
+ assert.match(r.source,/\\begin\{document\}\n\\begin\{tikzpicture\}\n\\draw[^\n]+\n\\end\{tikzpicture\}\n\\end\{document\}/);
+ assert.equal(r.mode,'tikz-commands');
+});

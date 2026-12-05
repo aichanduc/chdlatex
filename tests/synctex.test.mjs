@@ -33,3 +33,10 @@ test('absent data and paths unrelated to project produce no links',()=>{
  assert.equal(parseSyncTeX(input,['other.tex']),null);
  assert.equal(parseSyncTeX('not a synctex',['main.tex']),null);
 });
+test('maps wrapped main lines while leaving other files intact',()=>{
+ const map=(file,line)=>file==='main.tex'?(line===8?null:line-7):line;
+ const idx=parseSyncTeX(input,['main.tex','sub/cau.tex'],map);
+ assert.equal(idx.total,2);
+ assert.equal(sourceToPDF(idx,'main.tex',2).line,2);
+ assert.equal(sourceToPDF(idx,'sub/cau.tex',15).line,15);
+});

@@ -1,10 +1,8 @@
-import {samples, chdExam, snippet} from './samples.mjs';
-import {backup,restore,LIMIT} from './project.mjs';
+import {LIMIT,backup,restore} from './project.mjs';
+import {libraryProjects,librarySnippets} from './latex-library.mjs?v=0.4.0';
 export const starters=[
- {id:'std-exam',kind:'project',name:'Đề ôn tập Toán 12',description:'Trắc nghiệm, đúng/sai, trả lời ngắn và đồ thị TikZ.',value:backup({'main.tex':samples.exam,'chdexam.sty':chdExam},'main.tex')},
- {id:'std-lesson',kind:'project',name:'Bài giảng ngắn',description:'Diễn giải đồ thị và đạo hàm.',value:backup({'main.tex':samples.basic,'chdexam.sty':chdExam},'main.tex')},
- {id:'std-blank',kind:'project',name:'Trang LaTeX trắng',description:'Khổ A4, lề thoáng, hỗ trợ tiếng Việt T5.',value:backup({'main.tex':samples.blank,'chdexam.sty':chdExam},'main.tex')},
- ...Object.entries(snippet).map(([id,value])=>({id:'std-'+id,kind:'snippet',name:{mc:'Câu trắc nghiệm',tf:'Câu đúng / sai',short:'Câu trả lời ngắn',tikz:'Đồ thị parabol TikZ'}[id],description:'Chèn vào tệp chính.',value}))
+ ...libraryProjects.map(([id,name,description,code])=>({id:'std-p-'+id,kind:'project',name,description,code,value:backup({'main.tex':code},'main.tex')})),
+ ...librarySnippets.map(([id,name,description,value])=>({id:'std-s-'+id,kind:'snippet',name,description,value}))
 ];
 export function readShelf(raw) {
  if(typeof raw!=='string'||raw.length>LIMIT*2)throw Error('Thư viện quá lớn.');

@@ -1,11 +1,11 @@
 {
   "name":"chdlatex",
-  "version":"0.3.2",
+  "version":"0.4.0",
   "private":true,
   "type":"module",
   "scripts":{
     "test":"node --test tests/*.test.mjs",
-    "build":"node tools/fetch-engine.mjs && node tools/fetch-pdf.mjs && node tools/fetch-ocr.mjs && node tools/build.mjs",
+    "build":"node tools/fetch-engine.mjs && node tools/fetch-pdf.mjs && node tools/fetch-style.mjs && node tools/build.mjs",
     "serve":"python3 -m http.server 8080"
   }
 }

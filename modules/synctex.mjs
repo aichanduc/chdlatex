@@ -2,7 +2,7 @@
 // Uses glyph boundaries and horizontal boxes. No companion file is uploaded.
 const NEWLINE=/\r?\n/;
 const recordedPath=s=>s.replaceAll('\\','/').replace(/^\/+/, '').split('/').filter(x=>x&&x!=='.').join('/');
-export function parseSyncTeX(raw,projectFiles){
+export function parseSyncTeX(raw,projectFiles,mapLine=(path,line)=>line){
  if(typeof raw!=='string'||raw.length>48*1024*1024||!raw.startsWith('SyncTeX Version:1'))return null;
  const allowed=new Set(projectFiles.filter(x=>/\.(?:tex|tikz)$/i.test(x)));
  const tags=new Map(),pages=new Map(),files=new Map(),headers=new Map();
@@ -29,7 +29,9 @@ export function parseSyncTeX(raw,projectFiles){
   const w=(+m[6]||0)*unit,h=(+m[7]||0)*unit;
   const glyph=m[1]==='x';
   if(!glyph&&(w<1||h<1||h>45))continue; // exclude page-sized and synthetic boxes
-  const hit={path:tags.get(+m[2]),line:+m[3],page,x,y,width:glyph?0:w,height:glyph?0:h,glyph};
+  const path=tags.get(+m[2]),lineNumber=mapLine(path,+m[3]);
+  if(!Number.isInteger(lineNumber)||lineNumber<1)continue;
+  const hit={path,line:lineNumber,page,x,y,width:glyph?0:w,height:glyph?0:h,glyph};
   if(!pages.has(page))pages.set(page,[]);pages.get(page).push(hit);
   if(!files.has(hit.path))files.set(hit.path,new Map());
   const fl=files.get(hit.path);if(!fl.has(hit.line))fl.set(hit.line,[]);fl.get(hit.line).push(hit);

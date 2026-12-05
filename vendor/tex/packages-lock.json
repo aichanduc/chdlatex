@@ -38,6 +38,10 @@
       "size": 4112,
       "sha256": "06ab0cbc9a00b59ef1366e1b8b987cd13436faff1342bdbb4e07b2a49d9f6298"
     },
+    "api/texlive/diagbox": {
+      "sha256": "e5a2f93c8495bbc3abb4879255fdb78562a5cdf905c313189005ddfb794fb86e",
+      "size": 3676
+    },
     "api/texlive/eepic": {
       "size": 11744,
       "sha256": "fb6e52697ae02998a49df5aa78296cb20f8ae5df38a4182c536a281a8dde70fe"
@@ -174,9 +178,17 @@
       "size": 1936,
       "sha256": "9db408cbce86c8ecae371593ac8e83030f865b9e936f1f3f59aad4f95e68c04b"
     },
+    "api/texlive/pgfplots": {
+      "sha256": "86e6c635020970b292fecaf81d972452c0a75abecd0933db8ec27ee8f7174f9c",
+      "size": 531216
+    },
     "api/texlive/picinpar": {
       "size": 5544,
       "sha256": "a554b00fac453a508980ff7e4cc73fedb3a4e1671994c1eda6716b88d674bfa7"
+    },
+    "api/texlive/pict2e": {
+      "sha256": "4910d0c9aa93fff08abd0e76e3a78f0fcced47f526c50bae63fa34fe41cc0388",
+      "size": 7812
     },
     "api/texlive/preview": {
       "size": 6864,
@@ -261,6 +273,10 @@
     "api/texlive/xkeyval": {
       "size": 9108,
       "sha256": "b9ff864c4f6e029b20c4f15f26a378bc9c089016225d4e19949af939259e0161"
+    },
+    "api/texlive/xpatch": {
+      "sha256": "4ad016952188a1e822871242ebbb6fb4ea1eb0041a7fd7e50fe87d9d001bb7c3",
+      "size": 1944
     },
     "api/texlive/xstring": {
       "size": 11544,

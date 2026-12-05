@@ -1,4 +1,4 @@
-import {parseSyncTeX,pdfToSource,sourceToPDF} from './synctex.mjs';
+import {parseSyncTeX,pdfToSource,sourceToPDF} from './synctex.mjs?v=0.4.0';
 const ROOT=new URL('../vendor/pdf/runtime/',import.meta.url);
 let loader;
 async function pdfjs(){return loader??=import(new URL('pdf.mjs',ROOT).href).then(api=>{api.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.mjs',ROOT).href;return api;}).catch(e=>{loader=null;throw e})}
@@ -43,13 +43,13 @@ export function mountPdfSync(dialog,{onLine}={}){
  });
  dialog.addEventListener('close',()=>{work++;rendering?.cancel();rendering=null;task?.destroy().catch(()=>{});task=null;doc=index=vp=view=null;controls();});
  controls();
- return async({pdf,syncTeX,paths,focus})=>{
+ return async({pdf,syncTeX,paths,focus,mapLine})=>{
   const generation=++work;doc=null;index=null;page=1;marker.hidden=true;controls();dialog.showModal();setText('Đang mở PDF…');
   try{
    const api=await pdfjs();if(generation!==work)return;
    task=api.getDocument({data:pdf.slice(),isEvalSupported:false,disableFontFace:false,useSystemFonts:true,useWasm:false});
    doc=await task.promise;if(generation!==work)return;
-   index=parseSyncTeX(syncTeX,paths);
+   index=parseSyncTeX(syncTeX,paths,mapLine);
    const target=focus?sourceToPDF(index,focus.path,focus.line):null;
    await render(target?.page||1,target);
    if(focus&&!target&&generation===work)setText('Dòng đang chọn không có vị trí PDF gần đó. Có thể đây là dòng khai báo hoặc chú thích.');

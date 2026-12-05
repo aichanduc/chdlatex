@@ -1,14 +1,12 @@
 // Offline shell + same-origin engine artifacts already used. No file, key,
 // document export, Google requests or browser-storage project data is cached.
-const shell='chdtex-shell-v032', runtime='chdtex-runtime-v031';
+const shell='chdtex-shell-v040', runtime='chdtex-runtime-v031';
 const scope=new URL(self.registration.scope);
 const base=scope.pathname;
 const staticPaths=[
  './','./index.html','./app.mjs','./style.css','./mark.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png',
- './modules/project.mjs','./modules/question-source.mjs','./modules/samples.mjs','./modules/exam.mjs','./modules/figures.mjs','./modules/figures.css',
- './modules/docx.mjs','./modules/shelf.mjs','./modules/sheet.mjs','./modules/sheet.css','./modules/omr.mjs','./modules/omr.css',
- './modules/packs.mjs','./modules/engine.mjs','./modules/ocr.mjs','./modules/drive.mjs','./modules/ai.mjs','./modules/desktop.mjs',
- './modules/slides.mjs','./modules/converter.mjs','./modules/pdfsync.mjs','./modules/synctex.mjs'
+ './packages/tkz-linknodes.sty','./modules/project.mjs','./modules/samples.mjs','./modules/shelf.mjs','./modules/latex-library.mjs','./modules/latex-input.mjs',
+ './modules/tikz-studio.mjs','./modules/tikz-studio.css','./modules/packs.mjs','./modules/engine.mjs','./modules/desktop.mjs','./modules/pdfsync.mjs','./modules/synctex.mjs'
 ];
 self.addEventListener('install', e=>e.waitUntil((async()=>{const c=await caches.open(shell);await c.addAll(staticPaths.map(path=>new Request(new URL(path,scope),{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate', e=>e.waitUntil((async()=>{
@@ -18,7 +16,7 @@ self.addEventListener('activate', e=>e.waitUntil((async()=>{
 function withBudget(registry,maxMs){return Promise.race([registry,new Promise((_,reject)=>setTimeout(()=>reject(Error('network timeout')),maxMs))]);}
 self.addEventListener('fetch',e=>{
  const req=e.request,u=new URL(req.url);if(req.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(base))return;
- const rel=u.pathname.slice(base.length);const canCache=/^vendor\/(?:tex|pdf\/runtime|ocr\/runtime)\//.test(rel);
+ const rel=u.pathname.slice(base.length);const canCache=/^vendor\/(?:tex|pdf\/runtime)\//.test(rel);
  if(req.mode==='navigate'&&(rel===''||rel==='index.html')){
   e.respondWith((async()=>{try{return await withBudget(fetch(req),4500)}catch{return (await caches.match(new URL('./index.html',scope)))||Response.error()}})());return;
  }
