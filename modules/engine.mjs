@@ -7,7 +7,7 @@ const WORKER = new URL('../vendor/tex/worker.js', import.meta.url);
 const RELEASE = 'tl2026-0cc2592f50103429';
 const LOCAL_BASE = new URL(`../vendor/tex/releases/${RELEASE}/`,import.meta.url).href.replace(/\/$/, '');
 async function selectRuntime() {
-  const check = await fetch(`${LOCAL_BASE}/bundles/bundles.json`, {method:'HEAD'});
+  const check = await fetch(`${LOCAL_BASE}/bundles/bundles.json`);
   if (!check.ok || !(check.headers.get('Content-Type') || '').includes('json')) {
     throw new Error('Chưa tìm thấy bộ TeX trên máy chủ này. Hãy chạy node tools/fetch-engine.mjs trước khi triển khai.');
   }
