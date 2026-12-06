@@ -30,3 +30,13 @@ Mã nguồn, ảnh và PDF không gửi tới máy chủ để biên dịch. Tà
 - Khóa gửi thẳng tới API đã chọn, không vào URL, ZIP, kho LaTeX, log hay máy chủ ChdTex. Chỉ lưu khóa nếu bật checkbox, trong bộ nhớ cục bộ của trình duyệt, không mã hóa. Dùng khóa riêng có giới hạn chi phí và không lưu trên máy dùng chung. Nút Xóa khóa gỡ khóa đã lưu cho nhà cung cấp đang chọn.
 - Không tự biên dịch mã AI. Đối chiếu công thức, tọa độ, tỉ lệ, nhãn và những chỗ không rõ trước khi chạy. Kết quả TikZ không phải bản vẽ được đo chính xác từ ảnh.
 - Trang Pages không có proxy để xử lý CORS hoặc bỏ qua giới hạn của API. Model, quyền truy cập và giá phụ thuộc tài khoản. [Gemini](https://ai.google.dev/gemini-api/docs/document-processing) · [OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/pdfs) · [DeepSeek](https://api-docs.deepseek.com/).
+
+## Preamble MAIN3
+Trong **Soạn LaTeX**, chọn **Cấu hình đoạn rời → MAIN3 · Đầy đủ**. Khi mã chưa có `\documentclass`, ChdTex bọc bằng lớp `book` A4 một mặt, lề 2 cm trên/dưới và 1,5 cm trái/phải. Các gói được kết hợp theo cấu hình mà dự án 2chdrender tham khảo sử dụng:
+
+- Công thức AMS, `mathrsfs`; bố cục `adjustbox`, `fancyhdr`, `graphicx`, `wrapfig`, `enumerate`.
+- TikZ, PGFPlots 1.18 (`fillbetween`), `tkz-euclide`, `tikz-3dplot`, `tkz-tab`, `tkz-linknodes`, và các thư viện vẽ như `calc`, `intersections`, `angles`, `quotes`, `positioning`, `decorations` và `patterns`.
+- FontAwesome và bảng ô chéo `diagbox` (hỗ trợ lệnh cũ của slashbox). Nếu có `tkz-tab-vn.sty` trong dự án hoặc kho riêng, ChdTex ưu tiên bản đó cho đoạn rời. Tùy chọn **Toán Fourier NC** dùng kiểu chữ Toán Fourier, còn văn bản tiếng Việt dùng T5/VnTeX.
+- Nếu nạp `ex_test.sty`, **Hiện lời giải** chuyển giữa `[dethi]` và `[loigiai]` cho đoạn rời do ChdTex bọc. Không tự thay tùy chọn `\usepackage` người dùng đã khai báo. Khi thiếu gói riêng, phần tương thích chỉ hỗ trợ cú pháp câu hỏi thường gặp.
+
+**Hiện mã đầy đủ** chèn phần khai báo vào tệp khi muốn tự chỉnh hoặc mang sang máy khác. File đã có `\documentclass` không bị sửa. ChdTex không chạy PHP của dự án tham khảo và không gửi nguồn sang TeXLive.net.

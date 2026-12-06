@@ -116,3 +116,33 @@ test('body with explicit document delimiters and bare drawing gets one picture w
  assert.match(r.source,/\\begin\{document\}\n\\begin\{tikzpicture\}\n\\draw[^\n]+\n\\end\{tikzpicture\}\n\\end\{document\}/);
  assert.equal(r.mode,'tikz-commands');
 });
+
+test('MAIN3 profile adds the reference class, geometry, library catalogue and real ex_test modes',()=>{
+ const src=String.raw`\begin{ex}
+Đề toán tiếng Việt
+\loigiai{Lời giải mẫu}
+\end{ex}`;
+ const withEx=prepareLatex(src,{profile:'main3',packages:['ex_test.sty','tkz-tab-vn.sty','tkz-linknodes.sty'],solutions:true});
+ for(const expected of ['a4paper,oneside','left=1.5cm','tkz-tab-vn','tkz-linknodes','fontawesome','wrapfig','tikz-3dplot','fillbetween','decorations.markings','[loigiai]{ex_test}'])assert.ok(withEx.source.includes(expected),expected);
+ assert.equal(withEx.toOriginalLine(withEx.toEffectiveLine(2)),2);
+ const fallback=prepareLatex(src,{profile:'main3',packages:['chdexam.sty'],solutions:true});
+ assert.ok(fallback.source.includes('[solutions]{chdexam}'));
+ assert.ok(!fallback.source.includes('{ex_test}'));
+ const hidden=prepareLatex(src,{profile:'main3',packages:['ex_test.sty']});
+ assert.ok(hidden.source.includes('[dethi]{ex_test}'));
+});
+test('MAIN3 defaults do not override explicit options or modify a complete document',()=>{
+ const explicit=String.raw`\usepackage[margin=3cm]{geometry}
+\usepackage[dethi]{ex_test}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\begin{ex}Nội dung\end{ex}`;
+ const result=prepareLatex(explicit,{profile:'main3',solutions:true,packages:['ex_test.sty']});
+ assert.ok(result.source.includes('[margin=3cm]{geometry}'));
+ assert.ok(!result.source.includes('left=1.5cm'));
+ assert.ok(!result.source.includes('[loigiai]{ex_test}'));
+ assert.ok(result.source.indexOf('{tikz}')<result.source.indexOf('pgfplots'));
+ assert.equal([...result.source.matchAll(/\\usetikzlibrary\{calc\}/g)].length,1);
+ const full=String.raw`\documentclass{article}\begin{document}Giữ nguyên.\end{document}`;
+ assert.equal(prepareLatex(full,{profile:'main3',useFourier:true,solutions:true}).source,full);
+});

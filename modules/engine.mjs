@@ -1,6 +1,6 @@
 // ChdTex compiler adapter. Only the TeX runtime and package assets travel over HTTP;
 // source, sidecars, the live compilation and the resulting PDF stay in the browser.
-import {fileEntries, isPackPath, mergePackageFiles, usesVntex} from './packs.mjs';
+import {fileEntries, isPackPath, mergePackageFiles, usesVntex, packageDependencies} from './packs.mjs';
 
 const SDK = new URL('../vendor/tex/siglum.mjs', import.meta.url);
 const WORKER = new URL('../vendor/tex/worker.js', import.meta.url);
@@ -85,14 +85,16 @@ export async function compile(files, main = 'main.tex', options = {}) {
     notify(onStatus, session ? 'Đang đọc các tệp dự án…' : 'Đang tải bộ máy TeX Live 2026…');
     const {SiglumCompiler} = await import(SDK.href);
     if (job.stopped) throw abortError();
-    let source = '', additionalFiles = Object.create(null), preloadVntex = false;
+    let source = '', additionalFiles = Object.create(null), preloadVntex = false, preloadFourier = false;
     for (const [path, value] of entries) {
       const data = await materialize(value);
       if (job.stopped) throw abortError();
       if (path === main) source = typeof data === 'string' ? data : new TextDecoder('utf-8', {fatal: true}).decode(data);
       else additionalFiles[path] = data;
-      if (!preloadVntex && /\.(?:tex|sty|cls|cfg|def)$/i.test(path)) {
-        preloadVntex = usesVntex(typeof data === 'string' ? data : new TextDecoder().decode(data));
+      if ((!preloadVntex||!preloadFourier) && /\.(?:tex|sty|cls|cfg|def)$/i.test(path)) {
+        const tex=typeof data === 'string' ? data : new TextDecoder().decode(data);
+        preloadVntex ||= usesVntex(tex);
+        preloadFourier ||= packageDependencies(tex).includes('fouriernc');
       }
     }
     if (!source.trim()) throw new Error('Tệp chính đang trống.');
@@ -130,6 +132,13 @@ export async function compile(files, main = 'main.tex', options = {}) {
       if (preloadVntex) {
         notify(onStatus, 'Đang nạp gói font tiếng Việt VnTeX…');
         await compiler.ctanFetcher.batchFetchPackages(['vntex']);
+        if (job.stopped) throw abortError();
+      }
+      if (preloadFourier) {
+        // New Century Schoolbook font metrics are not associated with a
+        // .sty file, so provision them before pdfTeX looks up TFM files.
+        notify(onStatus, 'Đang nạp các font Fourier NC…');
+        await compiler.ctanFetcher.batchFetchPackages(['fourier','ncntrsbk']);
         if (job.stopped) throw abortError();
       }
       notify(onStatus, 'Đang biên dịch LaTeX trong trình duyệt…');

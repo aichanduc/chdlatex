@@ -1,9 +1,9 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
 import {sampleBody,snippets,lessons,recipeFields,makeRecipe} from './modules/latex-library.mjs?v=0.4.1';
-import {prepareLatex} from './modules/latex-input.mjs?v=0.4.0';
-import {readShelf,starters} from './modules/shelf.mjs?v=0.4.1';
-import {chdExam} from './modules/samples.mjs?v=0.4.0';
+import {prepareLatex,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.5.1';
+import {readShelf,starters} from './modules/shelf.mjs?v=0.5.1';
+import {chdExam} from './modules/samples.mjs?v=0.5.1';
 import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
@@ -41,12 +41,16 @@ const standardReady=fetch(new URL('./packages/tkz-linknodes.sty',import.meta.url
  builtins['tkz-linknodes.sty']=sty;
 }).catch(()=>{ });
 function currentPackages(){return {...builtins,...pack}}
-function prepareCurrent(){return prepareLatex(files[main],{packages:mergePackageFiles(files,currentPackages(),main)})}
+function prepareCurrent(){return prepareLatex(files[main],{packages:mergePackageFiles(files,currentPackages(),main),profile:$('latexProfile').value,solutions:$('main3Solutions').checked,useFourier:$('main3Font').checked})}
+function syncProfile(){
+ const chosen=$('latexProfile').value==='main3';
+ $('main3Options').hidden=$('main3Hint').hidden=!chosen;
+}
 const modeLabels={document:'Tài liệu đầy đủ',body:'TeX rời',tikzpicture:'Hình TikZ', 'tikz-commands':'Lệnh TikZ'};
 function updateSourceMode(){
  const content=files[main];
  const mode=content?.trim()?prepareCurrent().mode:null;
- $('sourceMode').textContent=mode?(modeLabels[mode]||'Đoạn TeX')+(mode==='document'?'':' · Tự thêm phần khai báo'):'Dán đoạn TeX hoặc TikZ để thử';
+ $('sourceMode').textContent=mode?(modeLabels[mode]||'Đoạn TeX')+(mode==='document'?'':$('latexProfile').value==='main3'?' · Dùng preamble MAIN3':' · Tự thêm phần khai báo'):'Dán đoạn TeX hoặc TikZ để thử';
  $('wrap').disabled=!mode||mode==='document';
 }
 function sync(){
@@ -100,6 +104,21 @@ function insertBody(s,{tikz=false}={}){
  active=main;sync();edited();location.hash='editor';source.focus();source.setSelectionRange(at,at+fragment.length);
  toast('Đã chèn vào '+main+'.');
 }
+try{
+ const pref=JSON.parse(localStorage.getItem('chdtex-preamble-v1'));
+ if(pref?.profile==='main3')$('latexProfile').value='main3';
+ $('main3Solutions').checked=pref?.solutions===true;
+ $('main3Font').checked=pref?.fourier===true;
+}catch{}
+for(const id of ['latexProfile','main3Solutions','main3Font'])$(id).onchange=()=>{
+ try{localStorage.setItem('chdtex-preamble-v1',JSON.stringify({profile:$('latexProfile').value,solutions:$('main3Solutions').checked,fourier:$('main3Font').checked}))}catch{}
+ syncProfile();edited();
+};
+$('main3Example').onclick=async()=>{
+ await ready;
+ if(stdChanged()&&!confirm('Thay nội dung tệp chính bằng đoạn thử MAIN3? Các tệp phụ vẫn được giữ.'))return;
+ files[main]=MAIN3_EXAMPLE; active=main;sync();edited();source.focus();
+};
 source.addEventListener('input',()=>{files[active]=source.value;count();edited()});
 source.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();insert('  ')}});
 $('mainFile').onchange=()=>{main=$('mainFile').value;active=main;sync();edited()};
@@ -120,7 +139,7 @@ $('pick').onchange=async e=>{
 };
 $('saveTex').onclick=()=>download(files[active],active);
 document.querySelectorAll('[data-snip]').forEach(b=>b.onclick=()=>insertBody(snippets[b.dataset.snip],{tikz:b.dataset.snip==='tikz'}));
-$('wrap').onclick=()=>{if(!files[main].trim()){toast('Hãy viết hoặc dán mã trước.');return}const prepared=prepareCurrent();
+$('wrap').onclick=async()=>{await standardReady;if(!files[main].trim()){toast('Hãy viết hoặc dán mã trước.');return}const prepared=prepareCurrent();
  if(prepared.mode==='document'){toast('Tệp chính đã có cấu trúc tài liệu đầy đủ.');return}
  files[main]=prepared.source;active=main;sync();edited();toast('Đã thêm cấu trúc tài liệu vào mã nguồn.');
 };
@@ -135,7 +154,7 @@ async function compileNow(){
  compiling=true;abortController=new AbortController();const signal=abortController.signal,rev=revision,entry=main,fs={...files,[main]:prepared.source};
  $('compile').textContent='■ Dừng biên dịch';$('log').textContent='';$('jumpError').hidden=true;errorLine=0;errorPath=null;$('logbox').open=false;setStatus('Đang khởi tạo bộ TeX… lần đầu có thể chậm hơn.');
  try{
-  const {compile}=await import('./modules/engine.mjs?v=0.3.1');
+  const {compile}=await import('./modules/engine.mjs?v=0.5.1');
   if(signal.aborted)throw new DOMException('Đã dừng','AbortError');
   const result=await compile(fs,entry,{engine:$('engine').value,packageFiles:packages,onStatus:m=>{if(!signal.aborted)setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
   syncResult={pdf:result.pdf,syncTeX:result.syncTeX,paths:Object.keys(fs),mapLine:(path,line)=>path===entry?prepared.toOriginalLine(line):line};pdf(result.pdf,entry,rev);$('log').textContent=result.log||'Biên dịch thành công.';
@@ -286,7 +305,7 @@ function recipeUi(){
 $('buildKind').onchange=recipeUi;recipeUi();
 $('buildInsert').onclick=()=>insertBody(currentRecipe);
 $('buildCopy').onclick=async()=>{try{await navigator.clipboard.writeText(currentRecipe);toast('Đã sao chép mã.')}catch{$('buildCode').focus();toast('Hãy bôi đen và sao chép mã trong khung.')}};
-mountSidebar();sync();route();window.addEventListener('hashchange',route);
+mountSidebar();syncProfile();sync();route();window.addEventListener('hashchange',route);
 const startingRevision=revision;
 const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g,l])=>{
  if(g&&!Object.keys(pack).length)pack=Object.assign(Object.create(null),g);
@@ -294,4 +313,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.5.0').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.5.1').catch(()=>{});

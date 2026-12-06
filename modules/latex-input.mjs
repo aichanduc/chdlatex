@@ -116,7 +116,7 @@ function choosePackages(mask, declared, available, mode) {
   const graph = /\\(?:pgfplotsset|usepgfplotslibrary)\b|\\begin\s*\{(?:axis|semilogxaxis|semilogyaxis|loglogaxis|polaraxis)\}/.test(mask);
   const tkzTab = /\\tkzTab(?:Init|Var|Line|Val|Ima|Tan|Slope|VLine|Setup)\b/.test(mask);
   const tkzGeo = /\\tkz(?:DefPoint|DefPoints|DrawSegment|DrawSegments|DrawCircle|DrawPolygon|LabelPoints|MarkAngle|MarkRightAngle|DrawPoint|InterLL)\b/.test(mask);
-  const exam = /\\begin\s*\{(?:ex|bt)\}|\\(?:choiceTFt?|choice|True|shortans|loigiai)\b/.test(mask);
+  const exam = /\\begin\s*\{(?:ex|bt|vd)\}|\\(?:choiceTFt?|choice|True|shortans|loigiai|immini)\b/.test(mask);
   if(exam && !declared.has('ex_test') && !declared.has('chdexam')) {
     if(available.has('ex_test')) used.add('ex_test');
     else if(available.has('chdexam')) used.add('chdexam');
@@ -194,7 +194,41 @@ function mapped(source,mode,chunks,loadedPackages=[],missingPackages=[]) {
   };
 }
 
-export function prepareLatex(source,{packages}={}) {
+// MAIN3 compatibility profile: class, page setup, package groups and TikZ
+// libraries independently expressed from the user's ChdRender reference.
+const main3Packages=[
+ 'amsmath','amsfonts','amssymb','mathrsfs','adjustbox','fancyhdr',
+ 'graphicx','wrapfig','enumerate','tikz','pgfplots','tkz-euclide',
+ 'tikz-3dplot','fontawesome','diagbox'
+];
+const main3Tikz=[
+ 'shadows','arrows.meta','decorations.text','decorations.markings','calc',
+ 'intersections','angles','quotes','positioning','patterns','3d','math','through','shapes.geometric'
+];
+export const MAIN3_EXAMPLE=String.raw`\section*{MAIN3: Toán, bảng và hình}
+\faLightbulbO\quad Xét $f(x)=x^2$. Tập xác định $\mathscr{D}=\mathbb{R}$.
+\begin{enumerate}[a)]
+\item Ta có $f'(x)=2x$ nên $f$ nghịch biến khi $x<0$ và đồng biến khi $x>0$.
+\item Bảng biến thiên:
+\end{enumerate}
+\begin{center}
+\begin{tikzpicture}
+\tkzTabInit[lgt=1.2,espcl=2]{$x$/1,$f'(x)$/1,$f(x)$/2}
+ {$-\infty$,$0$,$+\infty$}
+\tkzTabLine{,-,0,+,}
+\tkzTabVar{+/$+\infty$,-/$0$,+/$+\infty$}
+\end{tikzpicture}
+\end{center}
+\tdplotsetmaincoords{70}{120}
+\begin{center}
+\begin{tikzpicture}[tdplot_main_coords,>=Stealth,teal,thick]
+\draw[->] (0,0,0)--(2,0,0) node[below] {$x$};
+\draw[->] (0,0,0)--(0,2,0) node[right] {$y$};
+\draw[->] (0,0,0)--(0,0,2) node[above] {$z$};
+\end{tikzpicture}
+\end{center}
+`;
+export function prepareLatex(source,{packages,profile="auto",solutions=false,useFourier=false}={}) {
   if(typeof source!=='string')throw new TypeError('Mã LaTeX phải là văn bản.');
   const mask=lexical(source);
   const {docClass,beginAt,endAt}=markers(mask);
@@ -210,19 +244,43 @@ export function prepareLatex(source,{packages}={}) {
   const raw=!existingPicture&&isDraw;
   const mode=raw?'tikz-commands':existingPicture?'tikzpicture':'body';
   const declared=readPackageDeclarations(mask);
-  const {core,used,missing,fontenc}=choosePackages(mask,declared,packageNames(packages),mode);
-  const all=[...core,...used];
-  const chunks=['\\documentclass[11pt,a4paper]{article}'];
+  const installed=packageNames(packages);
+  const {core,used,missing,fontenc}=choosePackages(mask,declared,installed,mode);
+  const main3=profile==='main3';
+  const chunks=[main3?'\\documentclass[12pt,a4paper,oneside]{book}':'\\documentclass[11pt,a4paper]{article}'];
+  if(main3)chunks.push('\\setcounter{secnumdepth}{3}','\\setcounter{tocdepth}{1}');
   if(fontenc)chunks.push('\\usepackage[T5]{fontenc}');
-  if(core.length)chunks.push('\\usepackage{'+core.join(',')+'}');
-  for(const p of used)chunks.push('\\usepackage{'+p+'}');
-  // Do not insert a guessed library before a source-declared TikZ package.
-  const libraries=mode!=='body'||core.includes('tikz')||declared.has('tikz')?chooseLibraries(mask):[];
+  // Keep the default T5/CM. The reference font is opt-in for checking older copy.
+  if(main3&&useFourier&&!declared.has('fouriernc'))chunks.push('\\let\\widering\\relax','\\usepackage{fouriernc}',...(fontenc?['\\renewcommand{\\encodingdefault}{T5}','\\renewcommand{\\rmdefault}{cmr}']:[]));
+  const defaults=main3?[...main3Packages,...core]:core;
+  if(main3&&!declared.has('geometry'))chunks.push('\\usepackage[top=2cm,bottom=2cm,left=1.5cm,right=1.5cm]{geometry}');
+  if(main3&&!declared.has('tkz-tab')&&!declared.has('tkz-tab-vn'))defaults.push(installed.has('tkz-tab-vn')?'tkz-tab-vn':'tkz-tab');
+  if(main3&&installed.has('tkz-linknodes'))defaults.push('tkz-linknodes');
+  const base=[...new Set(defaults)].filter(p=>!declared.has(p)&&!(p==='diagbox'&&(declared.has('slashbox')||used.includes('slashbox'))));
+  const existingPreamble=mask.slice(0,end);
+  const baseEarly=main3&&end?base.filter(p=>(p==='tikz'&&/(?:\\usetikzlibrary|\\tikzset)\b/.test(existingPreamble))||(p==='pgfplots'&&/\\(?:pgfplotsset|usepgfplotslibrary)\b/.test(existingPreamble))):base;
+  const baseLate=base.filter(p=>!baseEarly.includes(p));
+  if(baseEarly.length)chunks.push('\\usepackage{'+baseEarly.join(',')+'}');
+  // Explicit declarations in the original snippet retain their options and
+  // order. Delay inferred extras so they can depend on these declarations.
+  const remaining=used.filter(p=>!base.includes(p)&&!(p==='diagbox'&&declared.has('slashbox')));
+  const explicitLibraries=new Set([...mask.matchAll(/\\usetikzlibrary\s*\{([^}]*)\}/g)].flatMap(m=>m[1].split(',').map(x=>x.trim())));
+  const libraries=main3?[...new Set([...main3Tikz,...chooseLibraries(mask)])].filter(p=>!explicitLibraries.has(p))
+    :mode!=='body'||core.includes('tikz')||declared.has('tikz')?chooseLibraries(mask):[];
   if(/\\PassOptionsTo(?:Class|Package)\b/.test(mask.slice(0,end))) {
     const result=mapped(source,'document',[]);
     return {...result, requiresExplicitPreamble:true};
   }
   if(end)chunks.push({start:0,end});
+  if(baseLate.length)chunks.push('\\usepackage{'+baseLate.join(',')+'}');
+  for(const p of remaining){
+    const opt=main3&&p==='ex_test'?(solutions?'[loigiai]':'[dethi]'):main3&&p==='chdexam'&&solutions?'[solutions]':'';
+    chunks.push('\\usepackage'+opt+'{'+p+'}');
+  }
+  if(main3){
+    if(!/\\pgfplotsset\b/.test(mask.slice(0,end)))chunks.push('\\pgfplotsset{compat=1.18}');
+    if(!/\\usepgfplotslibrary\s*\{[^}]*\bfillbetween\b/.test(mask.slice(0,end)))chunks.push('\\usepgfplotslibrary{fillbetween}');
+  }
   if(libraries.length)chunks.push('\\usetikzlibrary{'+libraries.join(',')+'}');
   if(!begins)chunks.push('\\begin{document}');
   else if(raw)chunks.push({start:end,end:bodyAt});
@@ -232,5 +290,5 @@ export function prepareLatex(source,{packages}={}) {
   if(raw)chunks.push('\\end{tikzpicture}');
   if(raw&&ends)chunks.push({start:drawingEnd,end:source.length});
   if(!ends)chunks.push('\\end{document}');
-  return mapped(source,mode,chunks,all,missing);
+  return mapped(source,mode,chunks,[...base,...remaining],missing);
 }

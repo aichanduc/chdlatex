@@ -4,8 +4,11 @@ export const chdExam=t`\NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{chdexam}[2026/12/05 ChdTex demo exam dialect]
 \RequirePackage{xparse}
 \newcounter{chdquestion}
+\let\c@ex\c@chdquestion
+\let\theex\thechdquestion
 \newenvironment{ex}{\refstepcounter{chdquestion}\par\medskip\noindent\textbf{Câu \thechdquestion. }\ignorespaces}{\par\medskip}
 \newenvironment{bt}{\begin{ex}}{\end{ex}}
+\newenvironment{vd}{\refstepcounter{chdquestion}\par\medskip\noindent\textbf{Ví dụ \thechdquestion. }\ignorespaces}{\par\medskip}
 \providecommand\True{}
 \providecommand\choice[4]{\par\smallskip\noindent\textbf{A. }#1\par\noindent\textbf{B. }#2\par\noindent\textbf{C. }#3\par\noindent\textbf{D. }#4\par}
 \providecommand\choiceTF[4]{\par\smallskip\noindent\textbf{a) }#1\par\noindent\textbf{b) }#2\par\noindent\textbf{c) }#3\par\noindent\textbf{d) }#4\par}
@@ -15,6 +18,6 @@ export const chdExam=t`\NeedsTeXFormat{LaTeX2e}
 \DeclareOption{solutions}{\chdsolutionstrue}
 \ProcessOptions\relax
 \providecommand\loigiai[1]{\ifchdsolutions\par\noindent\textbf{Lời giải. }#1\par\fi}
-\providecommand\immini[2]{\par\noindent\begin{minipage}{.55\linewidth}#1\end{minipage}\hfill\begin{minipage}{.4\linewidth}#2\end{minipage}\par}
+\NewDocumentCommand{\immini}{O{}mm}{\par\noindent\begin{minipage}{.55\linewidth}#2\end{minipage}\hfill\begin{minipage}{.4\linewidth}#3\end{minipage}\par}
 \endinput
 `;
