@@ -90,12 +90,20 @@ Một câu hỏi với gói của thầy.
   await page.click('#shelfList article button');
   await page.waitForSelector('#editor',{visible:true});
  }
- await openTemplate('MAIN3');
+ await openTemplate('Sổ tay Toán A4 kiểu MAIN3');
  assert.match(await getSource(),/documentclass.*book/);await compile();
  await visit('templates');await openTemplate('cắt sát lề');
  assert.match(await getSource(),/documentclass.*standalone/);
  const cropped=await compile();
  if(process.env.CHDTEX_CROP_PDF)await writeFile(process.env.CHDTEX_CROP_PDF,cropped);
+ await pick('#latexProfile','main3');
+ await page.click('#main3Example');
+ const main3Draft=await getSource();
+ assert.match(main3Draft,/tdplotsetmaincoords/);
+ assert.doesNotMatch(main3Draft,/documentclass/);
+ await compile();assert.equal(await getSource(),main3Draft);
+ await page.click('#main3Font');await compile();
+ await page.click('#wrap');assert.match(await getSource(),/documentclass.*oneside/);
  await page.setViewport({width:393,height:850});
  await page.waitForFunction(()=>document.documentElement.dataset.rail==='closed');
  assert.equal(await opened(),false);
