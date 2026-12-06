@@ -1,0 +1,29 @@
+.chd-graph{--cg-edge:#d8e4eb;--cg-soft:#f6f9fa;--cg-ink:#21394f;color:var(--cg-ink)}
+.chd-graph-layout{display:grid;grid-template-columns:minmax(245px,.75fr) minmax(0,1.8fr);gap:18px;align-items:start}
+.chd-graph-controls,.chd-graph-preview{min-width:0;padding:17px;border:1px solid var(--cg-edge);border-radius:15px;background:#fff}
+.chd-graph fieldset{margin:0 0 13px;border:1px solid var(--cg-edge);border-radius:12px;padding:10px 12px;min-width:0}
+.chd-graph legend{font-weight:750;padding:0 5px}
+.chd-graph-controls>button{margin:0 0 14px}
+.chd-graph label{display:grid;gap:5px;color:#405b71;font-size:.88rem;min-width:0}
+.chd-graph input[type=text],.chd-graph select{width:100%;min-width:0;min-height:36px;padding:6px 9px;border:1px solid #c7d7e0;border-radius:7px;background:white;color:#172b40;font:inherit}
+.chd-graph-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chd-graph-hint{margin:8px 0;color:#527185;font-size:.89rem}
+.chd-graph-options{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px 12px}
+.chd-graph-options label{display:flex;align-items:center}
+.chd-graph-plot{border-radius:10px;overflow:hidden;background:var(--cg-soft)}
+.chd-graph-plot svg{width:100%;height:auto;display:block}
+.chd-graph-plot p{padding:24px;text-align:center;font-weight:650}
+.chd-graph-status{line-height:1.45;margin:8px 0;font-size:.9rem}
+.chd-graph-status:empty{display:none}
+.chd-graph-status[data-kind=error]{color:#a02642}
+.chd-graph-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:12px}
+.chd-graph-card{border:1px solid var(--cg-edge);border-radius:10px;padding:11px;min-width:0}
+.chd-graph-card h3{margin:0 0 8px;font-size:1rem;line-height:1.45;overflow-wrap:anywhere}
+.chd-graph-card dl{display:grid;grid-template-columns:minmax(0,.55fr) minmax(0,1fr);gap:4px 8px;margin:0;font-size:.87rem;line-height:1.45}
+.chd-graph-card dt{color:#547185}
+.chd-graph-card dd{margin:0;overflow-wrap:anywhere}
+.chd-graph-actions{margin-top:14px}
+.chd-graph details{margin-top:11px}
+.chd-graph details summary{cursor:pointer;color:#325871}
+.chd-graph textarea{width:100%;min-height:200px;margin:8px 0 0;resize:vertical;background:#f3f8fa;line-height:1.55}
+@media(max-width:850px){.chd-graph-layout{grid-template-columns:minmax(0,1fr)}.chd-graph-controls,.chd-graph-preview{padding:12px}}

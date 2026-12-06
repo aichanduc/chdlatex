@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {tools,newLayer,normalizeScene,graphSegments,layerPrimitives,curveLabel,sceneSVG,sceneTikz} from '../modules/tikz-studio.mjs';
+import {tools,newLayer,normalizeScene,layerGeometry,graphSegments,layerPrimitives,curveLabel,sceneSVG,sceneTikz} from '../modules/tikz-studio.mjs';
 
 test('all studio tools render finite SVG and standalone TikZ fragments',()=>{
  const source={layers:Object.keys(tools).map((kind,i)=>({...newLayer(kind,i),labels:true})),axes:false,grid:false};
- assert.equal(source.layers.length,29);
+ assert.equal(source.layers.length,36);
  for(const layer of source.layers){
   const ps=layerPrimitives(layer);
   assert.ok(ps.length,layer.kind+' lacks geometry');
@@ -15,7 +15,7 @@ test('all studio tools render finite SVG and standalone TikZ fragments',()=>{
  assert.doesNotMatch(svg+/;/+out,/\b(?:NaN|Infinity|undefined)\b/);
  assert.match(out,/\\begin\{tikzpicture\}[\s\S]*\\end\{tikzpicture\}/);
  assert.match(out,/\\draw\[[^\]]+\] plot coordinates/);
- assert.match(out,/\\draw\[[^\]]+\] \(-?\d[^)]*\) ellipse\[x radius=/);
+ assert.match(out,/\\draw\[[^\]]+\] \(chd[^)]*\) ellipse\[x radius=/);
  assert.match(out,/densely dashed/);
  assert.match(svg,/^<svg.*<\/svg>$/s);
 });
@@ -38,7 +38,7 @@ test('fractional and trigonometric branches never bridge their poles',()=>{
 });
 test('geometry positions, native ellipses, vector darts and rotation stay coherent',()=>{
  const circle={...newLayer('ellipse'),x:2.5,y:-3.4,angle:30};
- assert.deepEqual(layerPrimitives(circle)[0],{tag:'ellipse',x:2.5,y:-3.4,rx:2.6,ry:1.55,rot:30});
+ assert.deepEqual(layerPrimitives(circle)[0],{tag:'ellipse',x:2.5,y:-3.4,rx:2.6,ry:1.55,ref:0,rot:30});
  const vector={...newLayer('vector',1),x:1,y:1,angle:90,p:{w:3}};
  const v=layerPrimitives(vector)[0];
  assert.equal(v.arrow,true);assert.deepEqual(v.pts,[[1,1],[1.0000000000000002,4]]);
@@ -77,3 +77,60 @@ test('visibility and order are preserved in SVG, TikZ and project scene',()=>{
  assert.equal(curveLabel(newLayer('parabola')),'y = 0.55x² − 1');
 });
 
+
+test('solid exports use projected bases and stable named 3D coordinates with editable labels',()=>{
+ const names=['A_1','A_1','M′','Đỉnh B'];
+ const l={...newLayer('tetrahedron'),x:2,angle:17,labels:true,vertexNames:names};
+ const scene={view:{x:2,y:0,r:7},axes:false,grid:false,layers:[l]};
+ const {vertices3,primitives,ids}=layerGeometry(l);
+ assert.deepEqual(ids,names);
+ assert.equal(vertices3.length,4);
+ for(const [i,p] of vertices3.entries())for(const q of vertices3.slice(i+1))assert.ok(Math.abs(Math.hypot(...p.map((v,j)=>v-q[j]))-l.p.w)<1e-9);
+ assert.equal(primitives.filter(p=>p.tag==='path'&&!p.face).length,6);
+ const svg=sceneSVG(scene),tikz=sceneTikz(scene);
+ assert.match(svg,/A_1/);assert.match(svg,/M′/);
+ assert.match(tikz,/\\begin\{scope\}\[x=\{\(-?[\d.]+cm,-?[\d.]+cm\)\},y=\{.*?,z=\{/);
+ assert.match(tikz,/\\coordinate \(chd1-A-1-1\) at \(-?[\d.]+,-?[\d.]+,-?[\d.]+\);/);
+ assert.match(tikz,/\\coordinate \(chd1-A-1-2\)/);
+ assert.match(tikz,/\\draw\[[^\]]*\] \(chd1-[^)]*\) -- \(chd1-[^)]*\)/);
+ assert.match(tikz,/\\ensuremath\{A_\{1\}\}/);
+ assert.doesNotMatch(sceneTikz({layers:[{...l,hiddenEdges:false}],axes:false,grid:false}),/densely dashed/);
+ const p=normalizeScene(JSON.parse(JSON.stringify(scene)));
+ assert.deepEqual(p.layers[0].vertexNames,names);
+});
+test('triangle construction points satisfy Euler relation and circle rings retain 3D geometry',()=>{
+ const triangle=layerGeometry(newLayer('triangleCenters'));
+ const v=triangle.vertices, [a,b,c,O,G,H,I]=v;
+ const norm=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ assert.ok(Math.abs(norm(a,O)-norm(c,O))<1e-10);
+ assert.ok(Math.abs(norm(b,O)-norm(c,O))<1e-10);
+ assert.ok(Math.abs(norm(G,O)*2-norm(G,H))<1e-10);
+ assert.ok(norm(I,c)>0);
+ const sphere=newLayer('sphere'),m=layerGeometry(sphere), front=layerGeometry({...sphere,hiddenEdges:false});
+ assert.ok(m.primitives.some(x=>x.hidden&&x.points3));
+ assert.ok(front.primitives.every(x=>!x.hidden));
+ assert.ok(m.primitives.filter(x=>x.points3).flatMap(x=>x.points3).every(p=>Math.abs(Math.hypot(...p)-sphere.p.r)<1e-10));
+});
+
+test('Oxyz construction preserves coordinates of the point and its projection to the Oxy plane',()=>{
+ const layer=newLayer('axes3d'), model=layerGeometry(layer);
+ assert.deepEqual(model.vertices3[4],[1.7,1.5,2.4]);
+ assert.deepEqual(model.vertices3[5],[1.7,1.5,0]);
+ assert.equal(model.basis[2][0],0);
+ const output=sceneTikz({layers:[layer],axes:false,grid:false});
+ assert.match(output,/\\coordinate \(chd1-M-5\) at \(1\.7,1\.5,2\.4\)/);
+ assert.match(output,/\\coordinate \(chd1-P-6\) at \(1\.7,1\.5,0\)/);
+ assert.match(output,/densely dashed\] \(chd1-M-5\) -- \(chd1-P-6\)/);
+ assert.doesNotMatch(sceneTikz({layers:[{...layer,hiddenEdges:false}],axes:false,grid:false}),/densely dashed/);
+});
+
+test('cone contour generators lie in the tangent planes containing the view direction',()=>{
+ const layer=newLayer('cone'), {r,h}=layer.p,model=layerGeometry(layer),[cy,sy,cp,sp]=model.cam;
+ for(const [x,y,z] of model.vertices3.slice(2)){
+  assert.equal(y,-h/2);
+  assert.ok(Math.abs(Math.hypot(x,z)-r)<1e-10);
+  assert.ok(Math.abs(-sy*cp*x/r+sp*r/h+cy*cp*z/r)<1e-10);
+ }
+ const top={...layer,p:{...layer.p,pitch:84,h:.2,r:4}};
+ assert.equal(layerGeometry(top).primitives.filter(x=>x.refs?.includes(1)&&x.tag==='path').length,0);
+});

@@ -40,3 +40,9 @@ Trong **Soạn LaTeX**, chọn **Cấu hình đoạn rời → MAIN3 · Đầy �
 - Nếu nạp `ex_test.sty`, **Hiện lời giải** chuyển giữa `[dethi]` và `[loigiai]` cho đoạn rời do ChdTex bọc. Không tự thay tùy chọn `\usepackage` người dùng đã khai báo. Khi thiếu gói riêng, phần tương thích chỉ hỗ trợ cú pháp câu hỏi thường gặp.
 
 **Hiện mã đầy đủ** chèn phần khai báo vào tệp khi muốn tự chỉnh hoặc mang sang máy khác. File đã có `\documentclass` không bị sửa. ChdTex không chạy PHP của dự án tham khảo và không gửi nguồn sang TeXLive.net.
+
+## Xưởng Hình học & TikZ 0.6
+- **Hình phẳng & không gian:** ghép nhiều lớp hình. Kéo trực tiếp lên khối để xoay; dùng chế độ kéo để di chuyển nếu muốn giữ góc. Có thanh chỉnh góc quay, tên từng đỉnh và chế độ nét khuất. Mã xuất khai báo các đỉnh một lần bằng `\coordinate`; cạnh tham chiếu tên đỉnh. Khối đa diện dùng tọa độ ba chiều và vectơ chiếu rõ ràng; PDF là hình chiếu tĩnh theo góc đã chọn. Các khối tròn có thể dùng đường cong lấy mẫu cho hình chiếu.
+- **Đồ thị hàm số:** bảng hệ số, miền vẽ, điểm đặc biệt và so sánh nhiều đường. Mẫu phổ thông gồm đa thức, phân thức, lượng giác, căn, mũ, logarit, trị tuyệt đối và từng đoạn. Mã dùng công thức PGFPlots với miền riêng theo nhánh, không nối nét qua tiệm cận. Không phải bộ giải đồ thị cho mọi biểu thức tùy ý.
+- **Sơ đồ & bảng:** sửa dữ liệu cho sơ đồ quy trình, cây xác suất, Venn, trục khoảng, bảng số liệu, biểu đồ cột, histogram, biểu đồ tròn, phân tán, bảng xét dấu và bảng biến thiên. Histogram dùng mật độ để diện tích cột biểu diễn tần số. Cây xác suất kiểm tra tổng từng cặp nhánh; bảng biến thiên đối chiếu các dấu và giá trị nhập.
+- **Chèn mã** giữ nội dung dự án hiện tại, bổ sung gói cần thiết khi xác định được. Vẫn dùng pdfLaTeX trong trình duyệt, không tải nguồn hay bản vẽ lên máy chủ.

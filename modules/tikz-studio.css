@@ -6,3 +6,10 @@
 .ts-export{margin-top:.85rem;border-top:1px solid var(--ts-line);padding-top:.65rem}.ts-actions{display:flex;gap:.36rem;flex-wrap:wrap}.ts-status{font-size:.86rem;min-height:1.05rem;color:var(--ts-accent);margin:.3rem 0}.ts-code{display:block;color:var(--ts-accent)!important;font-weight:740;letter-spacing:.08em}.ts-code textarea{display:block;width:100%;resize:vertical;font-family:SFMono-Regular,Consolas,monospace;letter-spacing:0;font-size:.77rem;font-weight:400;margin-top:.22rem;padding:.55rem;white-space:pre;line-height:1.4}
 @media(max-width:860px){.ts-columns{grid-template-columns:minmax(0,1fr)}.ts-aside{display:grid;grid-template-columns:1fr 1.2fr;align-items:start}}@media(max-width:520px){.ts-aside{grid-template-columns:minmax(0,1fr)}.ts-toolbar .ts-kind{max-width:calc(100% - 6rem)}.ts-work{padding:.55rem}.ts-head h2{font-size:1.6rem}.ts-head{align-items:start}.ts-head label{max-width:100%}}
 
+
+.ts-vertices{border-top:1px solid var(--ts-line);padding:.45rem 0 .18rem;margin-top:.5rem}
+.ts-vertices summary{cursor:pointer;font-size:.83rem;font-weight:710;color:var(--ts-accent)}
+.ts-vertices>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.32rem;margin-top:.42rem}
+.ts-vertices label{display:flex;flex-direction:column;min-width:0;gap:.14rem}
+.ts-vertices input{width:100%;min-width:0;font-family:ui-monospace,monospace}
+.ts-vertices p{font-size:.73rem;color:var(--ts-dim);margin:.25rem 0}

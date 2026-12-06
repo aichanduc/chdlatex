@@ -19,10 +19,13 @@ export const tools=Object.freeze({
  vector:{name:'Vectơ',group:'Hình phẳng',fields:[positive('w','Độ dài',3.6)]},
  angle:{name:'Góc',group:'Hình phẳng',fields:[positive('w','Chiều dài tia',2.5),f('degrees','Số đo góc (°)',5,175,1,55)]},
  triangle:{name:'Tam giác',group:'Hình phẳng',fields:[positive('w','Cạnh đáy',4),positive('h','Chiều cao',2.8),f('peak','Độ lệch đỉnh',-6,6,.1,-.45)]},
+ triangleCenters:{name:'Tâm tam giác O, G, H, I',group:'Hình phẳng',fields:[positive('w','Cạnh đáy',4.8),positive('h','Chiều cao',3.4),f('peak','Độ lệch đỉnh',-6,6,.1,-.85)]},
+ parallelogram:{name:'Hình bình hành',group:'Hình phẳng',fields:[positive('w','Đáy',4),positive('h','Chiều cao',2.8),f('slant','Độ nghiêng cạnh',-5,5,.1,1.3)]},
+ rhombus:{name:'Hình thoi',group:'Hình phẳng',fields:[positive('w','Đường chéo ngang',4.3),positive('h','Đường chéo đứng',3.3)]},
  rectangle:{name:'Hình chữ nhật',group:'Hình phẳng',fields:[positive('w','Chiều rộng',4),positive('h','Chiều cao',2.5)]},
  square:{name:'Hình vuông',group:'Hình phẳng',fields:[positive('w','Cạnh',3)]},
  polygon:{name:'Đa giác đều',group:'Hình phẳng',fields:[positive('r','Bán kính ngoại tiếp',2.2),f('sides','Số cạnh',3,14,1,6)]},
- trapezoid:{name:'Hình thang',group:'Hình phẳng',fields:[positive('w','Đáy lớn',4),positive('top','Đáy trên',2.4),positive('h','Chiều cao',2)]},
+ trapezoid:{name:'Hình thang',group:'Hình phẳng',fields:[positive('w','Đáy lớn',4),positive('top','Đáy trên',2.4),positive('h','Chiều cao',2),f('slant','Độ lệch đáy trên',-5,5,.1,0)]},
  circle:{name:'Đường tròn',group:'Hình phẳng',fields:[positive('r','Bán kính',2.2)]},
  ellipse:{name:'Elip',group:'Hình phẳng',fields:[positive('w','Bán trục x',2.6),positive('h','Bán trục y',1.55)]},
  arc:{name:'Cung tròn',group:'Hình phẳng',fields:[positive('r','Bán kính',2.3),f('start','Góc đầu (°)',-180,180,1,15),f('sweep','Góc quét (°)',5,357,1,155)]},
@@ -37,9 +40,14 @@ export const tools=Object.freeze({
  exponential:{name:'Hàm mũ',group:'Đồ thị',fields:plotFields('Hệ số trước exp','Hệ số mũ','Dịch x','Dịch y',[1,.65,0,0])},
  logarithm:{name:'Hàm logarit',group:'Đồ thị',fields:plotFields('Hệ số trước ln','Dịch x','Dịch y',null,[1.5,-2,0,0])},
  root:{name:'Hàm căn bậc hai',group:'Đồ thị',fields:plotFields('Hệ số trước căn','Dịch x','Dịch y',null,[1.5,-2,0,0])},
+ axes3d:{name:'Oxyz và hình chiếu điểm',group:'Hình khối',fields:[
+  positive('size','Độ dài trục',4),f('mx','Hoành độ M',-6,6,.1,1.7),f('my','Tung độ M',-6,6,.1,1.5),f('mz','Cao độ M',-6,6,.1,2.4),yaw,pitch]},
  cube:{name:'Hình lập phương',group:'Hình khối',fields:[positive('w','Cạnh',2.8),yaw,pitch]},
  cuboid:{name:'Hộp chữ nhật',group:'Hình khối',fields:[positive('w','Chiều rộng',3.8),positive('h','Chiều cao',2.6),positive('depth','Chiều sâu',2),yaw,pitch]},
  pyramid:{name:'Chóp tứ giác đều',group:'Hình khối',fields:[positive('w','Cạnh đáy',3.8),positive('h','Chiều cao',3.3),yaw,pitch]},
+ tetrahedron:{name:'Tứ diện đều',group:'Hình khối',fields:[positive('w','Cạnh',3.5),yaw,pitch]},
+ octahedron:{name:'Bát diện đều',group:'Hình khối',fields:[positive('w','Cạnh',3),yaw,pitch]},
+ sphere:{name:'Hình cầu',group:'Hình khối',fields:[positive('r','Bán kính',2.2),yaw,pitch]},
  prism:{name:'Lăng trụ tam giác đều',group:'Hình khối',fields:[positive('w','Cạnh đáy',3.6),positive('h','Chiều cao',3.1),yaw,pitch]},
  cylinder:{name:'Hình trụ',group:'Hình khối',fields:[positive('r','Bán kính',1.4),positive('h','Chiều cao',3.5),yaw,pitch]},
  cone:{name:'Hình nón',group:'Hình khối',fields:[positive('r','Bán kính',1.6),positive('h','Chiều cao',3.7),yaw,pitch]},
@@ -55,8 +63,8 @@ const layerFields=(type)=>[...tools[type].fields,...(tools[type].group==='Đồ 
 export function newLayer(kind,ordinal=0){
  kind=selectKind(kind);
  return {id:'L'+(ordinal+1),kind,x:0,y:0,angle:0,stroke:colors[ordinal%colors.length],width:1.2,
- fill:['triangle','rectangle','square','polygon','trapezoid','circle','ellipse','cube','cuboid','pyramid','prism'].includes(kind),
- dashed:false,labels:false,hiddenEdges:true,visible:true,label:kind==='point'?'A':'',
+ fill:['triangle','triangleCenters','rectangle','square','polygon','trapezoid','parallelogram','rhombus','circle','ellipse','cube','cuboid','pyramid','prism','tetrahedron','octahedron'].includes(kind),
+ dashed:false,labels:['triangleCenters','axes3d','cube','cuboid','pyramid','prism','tetrahedron','octahedron'].includes(kind),hiddenEdges:true,visible:true,label:kind==='point'?'A':'',vertexNames:[],
  p:Object.fromEntries(layerFields(kind).map(k=>[k.name,k.initial]))};
 }
 export function normalizeScene(doc){
@@ -73,6 +81,7 @@ export function normalizeScene(doc){
   l.width=val(a.width,l.width,.4,5);l.stroke=setColor(a.stroke,l.stroke);
   for(const k of ['fill','dashed','labels','hiddenEdges','visible'])if(typeof a[k]==='boolean')l[k]=a[k];
   l.label=textValue(a.label??l.label);
+  l.vertexNames=Array.isArray(a.vertexNames)?a.vertexNames.slice(0,20).map(v=>textValue(v).slice(0,16)):[];
   for(const p of layerFields(l.kind)){
    let n=val(a.p?.[p.name],p.initial,p.min,p.max);
    if(p.name==='sides')n=Math.round(n);
@@ -91,7 +100,13 @@ const dot=(x,y,r=.085)=>({tag:'disk',x,y,r});
 const label=(t,x,y)=>({tag:'label',t,x,y});
 const path=(pts,opts={})=>({tag:'path',pts,...opts});
 const oval=(x,y,rx,ry)=>({tag:'ellipse',x,y,rx,ry});
-const primitiveLabels=(pts,names)=>pts.map(([x,y],i)=>label(names?.[i]??String.fromCharCode(65+i),x+(x<0?-.36:.26),y+(y<0?-.33:.24)));
+const vname=(l,i,fallback)=>l.vertexNames?.[i]||fallback;
+const alphabet=i=>String.fromCharCode(65+i);
+const anchorNames=(l,pts,names=[])=>pts.map((_,i)=>vname(l,i,names[i]??alphabet(i)));
+const primitiveLabels=(pts,names,indices=pts.map((_,i)=>i))=>indices.map(i=>{
+ const [x,y]=pts[i];const dx=x<-.05?-.29:.25;
+ return {...label(names[i],x+dx,y+(y<-.05?-.29:.25)),ref:i,dx,dy:y<-.05?-.29:.25};
+});
 const arc=(r,start,sweep)=>samples(Math.ceil(Math.abs(sweep)/4),t=>{const [x,y]=deg(start+sweep*t);return [r*x,r*y]});
 
 function mathPlot(k,{a,b,c,d},x){
@@ -152,95 +167,167 @@ export function curveLabel(layer){
  return tools[k].name;
 }
 function planar(l){
- const p=l.p;
- let pts=null, extras=[];
- if(l.kind==='point')return [dot(0,0,p.size)];
+ const p=l.p, shape=(primitives,vertices=[],names=[],labelIndices)=>{
+  const ids=anchorNames(l,vertices,names), marks=l.labels?primitiveLabels(vertices,ids,labelIndices):[];
+  return {primitives:[...primitives,...marks],vertices,ids};
+ };
+ let pts=null;
+ if(l.kind==='point')return shape([{...dot(0,0,p.size),ref:0}],[[0,0]],[l.label||'A'],[]);
  if(l.kind==='segment'||l.kind==='vector'){
   const v=l.kind==='vector';pts=[[v?0:-p.w/2,0],[v?p.w:p.w/2,0]];
-  return [path(pts,{arrow:v}),...(l.labels?primitiveLabels(pts):[])];
+  return shape([path(pts,{arrow:v,refs:[0,1]})],pts);
  }
- if(l.kind==='circle'||l.kind==='ellipse')return [oval(0,0,p.r??p.w,p.r??p.h),...(l.labels?[dot(0,0,.07),label('O',.21,.18)]:[])];
- if(l.kind==='arc')return [path(arc(p.r,p.start,p.sweep))];
+ if(l.kind==='circle'||l.kind==='ellipse')return shape([{...oval(0,0,p.r??p.w,p.r??p.h),ref:0},...(l.labels?[{...dot(0,0,.07),ref:0}]:[])],[[0,0]],['O']);
+ if(l.kind==='arc'){
+  const points=arc(p.r,p.start,p.sweep);
+  return shape([path(points)],[[0,0],points[0],points.at(-1)],['O','A','B']);
+ }
  if(l.kind==='angle'){
   const [x,y]=deg(p.degrees),vs=[[p.w,0],[0,0],[p.w*x,p.w*y]];
   const [tx,ty]=deg(p.degrees/2), dist=Math.min(1.2,p.w*.68);
-  return [path(vs),path(arc(Math.min(.75,p.w*.38),0,p.degrees)),label(rounded(p.degrees,1)+'°',tx*dist,ty*dist),...(l.labels?primitiveLabels(vs,['A','O','B']):[])];
+  return shape([path(vs,{refs:[0,1,2]}),path(arc(Math.min(.75,p.w*.38),0,p.degrees)),label(rounded(p.degrees,1)+'°',tx*dist,ty*dist)],vs,['A','O','B']);
  }
  if(l.kind==='rectangle'||l.kind==='square'){
   const h=p.h??p.w;pts=[[-p.w/2,-h/2],[p.w/2,-h/2],[p.w/2,h/2],[-p.w/2,h/2]];
- }else if(l.kind==='triangle')pts=[[-p.w/2,-p.h/2],[p.w/2,-p.h/2],[p.peak,p.h/2]];
- else if(l.kind==='trapezoid')pts=[[-p.w/2,-p.h/2],[p.w/2,-p.h/2],[p.top/2,p.h/2],[-p.top/2,p.h/2]];
+ }else if(l.kind==='triangle'||l.kind==='triangleCenters')pts=[[-p.w/2,-p.h/2],[p.w/2,-p.h/2],[p.peak,p.h/2]];
+ else if(l.kind==='trapezoid')pts=[[-p.w/2,-p.h/2],[p.w/2,-p.h/2],[p.top/2+p.slant,p.h/2],[-p.top/2+p.slant,p.h/2]];
+ else if(l.kind==='parallelogram')pts=[[-p.w/2-p.slant/2,-p.h/2],[p.w/2-p.slant/2,-p.h/2],[p.w/2+p.slant/2,p.h/2],[-p.w/2+p.slant/2,p.h/2]];
+ else if(l.kind==='rhombus')pts=[[-p.w/2,0],[0,-p.h/2],[p.w/2,0],[0,p.h/2]];
  else if(l.kind==='polygon')pts=samples(p.sides-1,t=>{const a=90+t*(p.sides-1)*360/p.sides;return deg(a).map(x=>x*p.r);});
- if(pts)return [path(pts,{closed:true}),...(l.labels?primitiveLabels(pts):[])];
- return extras;
+ if(!pts)return shape([]);
+ const poly=path(pts,{closed:true,refs:pts.map((_,i)=>i)});
+ if(l.kind!=='triangleCenters')return shape([poly],pts);
+ const [[ax,ay],[bx,by],[cx,cy]]=pts;
+ const a=ax*ax+ay*ay,b=bx*bx+by*by,c=cx*cx+cy*cy,d=2*(ax*(by-cy)+bx*(cy-ay)+cx*(ay-by));
+ const O=[(a*(by-cy)+b*(cy-ay)+c*(ay-by))/d,(a*(cx-bx)+b*(ax-cx)+c*(bx-ax))/d];
+ const sum=[ax+bx+cx,ay+by+cy], G=sum.map(x=>x/3),H=sum.map((x,i)=>x-2*O[i]);
+ const da=Math.hypot(bx-cx,by-cy),db=Math.hypot(ax-cx,ay-cy),dc=Math.hypot(ax-bx,ay-by),len=da+db+dc;
+ const I=[(da*ax+db*bx+dc*cx)/len,(da*ay+db*by+dc*cy)/len];
+ const centers=[O,G,H,I], all=[...pts,...centers];
+ return shape([poly,path([O,H],{hidden:true,refs:[3,5]}),...centers.map(([x,y],i)=>({...dot(x,y,.068),ref:3+i}))],all,['A','B','C','O','G','H','I']);
 }
-function solidGeometry(kind,{w,h,depth,r}){
+function solidGeometry(kind,{w,h,depth}){
  if(kind==='cube'||kind==='cuboid'||kind==='pyramid'){
   h=h??w;depth=depth??w;
   const base=[[-w/2,-h/2,depth/2],[w/2,-h/2,depth/2],[w/2,-h/2,-depth/2],[-w/2,-h/2,-depth/2]];
   if(kind==='pyramid')return {vertices:[...base,[0,h/2,0]],faces:[[0,3,2,1],[0,1,4],[1,2,4],[2,3,4],[3,0,4]],labels:['A','B','C','D','S']};
   return {vertices:[...base,...base.map(([x,_,z])=>[x,h/2,z])],faces:[[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]],labels:['A','B','C','D',"A′","B′","C′","D′"]};
  }
- if(kind==='prism'){
-  const R=w/Math.sqrt(3),base=[150,30,-90].map(d=>{const a=deg(d);return [a[0]*R,-h/2,a[1]*R]});
-  return {vertices:[...base,...base.map(([x,_,z])=>[x,h/2,z])],faces:[[0,2,1],[3,4,5],[0,1,4,3],[1,2,5,4],[2,0,3,5]],labels:['A','B','C',"A′","B′","C′"]};
+ if(kind==='prism'||kind==='tetrahedron'){
+  const ht=h??w*Math.sqrt(2/3), R=w/Math.sqrt(3),base=[150,30,-90].map(d=>{const a=deg(d);return [a[0]*R,-ht/2,a[1]*R]});
+  if(kind==='tetrahedron')return {vertices:[...base,[0,ht/2,0]],faces:[[0,2,1],[0,1,3],[1,2,3],[2,0,3]],labels:['A','B','C','S']};
+  return {vertices:[...base,...base.map(([x,_,z])=>[x,ht/2,z])],faces:[[0,2,1],[3,4,5],[0,1,4,3],[1,2,5,4],[2,0,3,5]],labels:['A','B','C',"A′","B′","C′"]};
  }
- return {r,h};
+ if(kind==='octahedron'){
+  const r=w/Math.sqrt(2), base=[[r,0,0],[0,0,r],[-r,0,0],[0,0,-r]], faces=[];
+  for(let i=0;i<4;i++)faces.push([i,(i+1)%4,4],[i,(i+1)%4,5]);
+  return {vertices:[...base,[0,r,0],[0,-r,0]],faces,labels:['A','B','C','D','S','T']};
+ }
+ throw Error('Không hỗ trợ loại khối này.');
 }
 const project=(yaw,pitch)=>[Math.cos(rad(yaw)),Math.sin(rad(yaw)),Math.cos(rad(pitch)),Math.sin(rad(pitch))];
 const point3=([x,y,z],[cy,sy,cp,sp])=>{const u=cy*x+sy*z,v=-sy*x+cy*z;return [u,cp*y-sp*v,sp*y+cp*v];};
+const sub3=(a,b)=>a.map((x,i)=>x-b[i]);
+const cross3=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
+const dot3=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0);
+function outward(f,points,center){
+ const [a,b,c]=f.map(i=>points[i]), n=cross3(sub3(b,a),sub3(c,a));
+ const direction=dot3(n,sub3(a,center));return direction<0?[...f].reverse():f;
+}
+function ringPaths(points,cam,hiddenEdges,isHidden){
+ const projected=points.map(p=>point3(p,cam)), chunks=[];
+ for(let i=0;i<points.length;i++){
+  const j=(i+1)%points.length, a=projected[i],b=projected[j], hidden=isHidden(a,b),last=chunks.at(-1);
+  if(last&&last.hidden===hidden){last.pts.push(b.slice(0,2));last.points3.push(points[j]);}
+  else chunks.push({hidden,pts:[a.slice(0,2),b.slice(0,2)],points3:[points[i],points[j]]});
+ }
+ return chunks.sort((a,b)=>Number(b.hidden)-Number(a.hidden)).filter(c=>hiddenEdges||!c.hidden).map(c=>path(c.pts,{hidden:c.hidden,points3:c.points3}));
+}
 function rotary(l,cam){
- const cylinder=l.kind==='cylinder', {r,h}=l.p,n=72, yy=h/2;
- const bases=[-yy,...(cylinder?[yy]:[])].map(level=>Array.from({length:n},(_,i)=>{
-  const [x,z]=deg(360*i/n);
-  return point3([x*r,level,z*r],cam);
- }));
- const extrema=(b)=>b.reduce((current,p,i)=>[p[0]<b[current[0]][0]?i:current[0],p[0]>b[current[1]][0]?i:current[1]],[0,0]);
- const [left,right]=extrema(bases[0]), apex=point3([0,yy,0],cam);
+ const cylinder=l.kind==='cylinder', sphere=l.kind==='sphere', {r,h}=l.p,n=72, opt=l.hiddenEdges;
+ if(sphere){
+  const vertices3=[[0,0,0],[r,0,0],[-r,0,0],[0,r,0],[0,-r,0],[0,0,r],[0,0,-r]];
+  const ids=anchorNames(l,vertices3,['O','A','B','C','D','E','F']),vertices=vertices3.map(p=>point3(p,cam).slice(0,2));
+  const ring=fn=>ringPaths(Array.from({length:n},(_,i)=>fn(...deg(360*i/n))),cam,opt,(a,b)=>(a[2]+b[2])/2<0);
+  return {vertices,vertices3,ids,cam,primitives:[
+   ...ring((x,y)=>[r*x,0,r*y]),...ring((x,y)=>[0,r*x,r*y]),{...oval(0,0,r,r),ref:0},
+   ...(l.labels?[{...dot(0,0,.07),ref:0},...primitiveLabels(vertices,ids)]:[])
+  ]};
+ }
+ const yy=h/2,[cy,sy,cp,sp]=cam;
+ const quotient=-sp*r/(h*cp),drawSides=cylinder||Math.abs(quotient)<1-1e-9;
+ // Locate the contour generators analytically. The cone's visual outline
+ // is not generally the leftmost and rightmost point of the projected base.
+ const bearing=Math.atan2(cy,-sy),theta0=Math.atan2(sy,cy);
+ let tangentAngles=cylinder||!drawSides?[theta0+Math.PI,theta0]:
+  [bearing-Math.acos(quotient),bearing+Math.acos(quotient)];
+ const turn=2*Math.PI, normalize=t=>((t%turn)+turn)%turn;
+ const around=(level,d)=>[r*Math.cos(d),level,r*Math.sin(d)];
+ tangentAngles=tangentAngles.sort((a,b)=>point3(around(-yy,a),cam)[0]-point3(around(-yy,b),cam)[0]);
+ const angles=[...Array.from({length:n},(_,i)=>turn*i/n),...tangentAngles.map(normalize)].sort((a,b)=>a-b).filter((x,i,nums)=>!i||x-nums[i-1]>1e-8);
+ const bases=[-yy,...(cylinder?[yy]:[])].map(level=>angles.map(d=>around(level,d)));
+ const onBase=tangentAngles.map(d=>around(-yy,d)),onTop=tangentAngles.map(d=>around(yy,d));
+ const vertices3=[[0,-yy,0],[0,yy,0],...onBase,...(cylinder?onTop:[])];
+ const vertices=vertices3.map(p=>point3(p,cam).slice(0,2)), ids=anchorNames(l,vertices3,cylinder?['O','O′','A','B','A′','B′']:['O','S','A','B']);
  const output=[];
  for(let j=0;j<bases.length;j++){
-  const b=bases[j], near=point3([0,j===0?-yy:yy,0],cam)[2];
-  const capFacing=j===0?cam[3]<=0:cam[3]>=0;
-  const chunks=[];
-  for(let i=0;i<n;i++){
-   const a=b[i],next=b[(i+1)%n], hidden=!capFacing&&(a[2]+next[2])/2<near, last=chunks.at(-1);
-   if(last&&last.hidden===hidden)last.pts.push(next.slice(0,2));
-   else chunks.push({hidden,pts:[a.slice(0,2),next.slice(0,2)]});
-  }
-  output.push(...chunks.sort((a,b)=>Number(b.hidden)-Number(a.hidden)).filter(c=>l.hiddenEdges||!c.hidden).map(c=>path(c.pts,{hidden:c.hidden})));
+  const near=point3([0,j===0?-yy:yy,0],cam)[2],capFacing=j===0?sp<=0:sp>=0;
+  const limit=near+(cylinder?0:-sp*r*r/h);
+  output.push(...ringPaths(bases[j],cam,opt,(a,b)=>!capFacing&&(a[2]+b[2])/2<limit-1e-8));
  }
- for(const i of [left,right])output.push(path([bases[0][i].slice(0,2),(cylinder?bases[1][i]:apex).slice(0,2)]));
- return output;
+ const refs=cylinder?[[2,4],[3,5]]:[[2,1],[3,1]];
+ if(drawSides)output.push(...refs.map(refs=>path(refs.map(i=>vertices[i]),{refs})));
+ return {vertices,vertices3,ids,cam,primitives:[...output,...(l.labels?primitiveLabels(vertices,ids):[])]};
+}
+function axesGeometry(l,cam){
+ const {size,mx,my,mz}=l.p;
+ // The mathematical input uses z vertical. The shared camera uses its second axis as vertical.
+ const camera=([x,y,z])=>point3([x,z,y],cam).slice(0,2);
+ const vertices3=[[0,0,0],[size,0,0],[0,size,0],[0,0,size],[mx,my,mz],[mx,my,0],[mx,0,0],[0,my,0]];
+ const basis=[[1,0,0],[0,1,0],[0,0,1]].map(camera);
+ const vertices=vertices3.map(camera),ids=anchorNames(l,vertices3,['O','x','y','z','M','P','X','Y']);
+ const edge=(i,j,opts={})=>path([vertices[i],vertices[j]],{refs:[i,j],...opts});
+ const points=[4,...(l.hiddenEdges?[5]:[])];
+ return {vertices,vertices3,cam,basis,ids,primitives:[
+  edge(0,1,{arrow:true}),edge(0,2,{arrow:true}),edge(0,3,{arrow:true}),
+  ...(l.hiddenEdges?[edge(4,5,{hidden:true}),edge(5,6,{hidden:true}),edge(5,7,{hidden:true})]:[]),
+  ...points.map(i=>({...dot(...vertices[i],.075),ref:i})),
+  ...(l.labels?primitiveLabels(vertices,ids,l.hiddenEdges?[0,1,2,3,4,5]:[0,1,2,3,4]):[])
+ ]};
 }
 function solid(l){
  const cam=project(l.p.yaw,l.p.pitch);
- if(l.kind==='cone'||l.kind==='cylinder')return rotary(l,cam);
- const object=solidGeometry(l.kind,l.p);
- const ps=object.vertices.map(p=>point3(p,cam)), faces=[], edges=new Map();
- for(const f of object.faces){
-  const [a,b,c]=f.map(i=>ps[i]);
+ if(l.kind==='axes3d')return axesGeometry(l,cam);
+ if(['cone','cylinder','sphere'].includes(l.kind))return rotary(l,cam);
+ const object=solidGeometry(l.kind,l.p), vertices3=object.vertices;
+ const ps=vertices3.map(p=>point3(p,cam)), vertices=ps.map(p=>p.slice(0,2));
+ const ids=anchorNames(l,vertices3,object.labels), faces=[],edges=new Map();
+ const center=[0,1,2].map(i=>vertices3.reduce((s,p)=>s+p[i],0)/vertices3.length);
+ for(const face of object.faces){
+  const f=outward(face,vertices3,center),[a,b,c]=f.map(i=>ps[i]);
   const front=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>1e-7;
-  if(front&&l.fill)faces.push(path(f.map(i=>ps[i].slice(0,2)),{closed:true,face:true,depth:f.reduce((s,i)=>s+ps[i][2],0)/f.length}));
+  if(front&&l.fill)faces.push(path(f.map(i=>vertices[i]),{closed:true,face:true,refs:f,depth:f.reduce((s,i)=>s+ps[i][2],0)/f.length}));
   f.forEach((i,j)=>{
    const pair=[i,f[(j+1)%f.length]].sort((u,v)=>u-v), id=pair.join(',');
    edges.set(id,{pair,front:front||edges.get(id)?.front||false});
   });
  }
  const ordered=[...edges.values()].sort((a,b)=>Number(a.front)-Number(b.front)).filter(e=>l.hiddenEdges||e.front);
- return [...faces.sort((a,b)=>a.depth-b.depth),...ordered.map(e=>path(e.pair.map(i=>ps[i].slice(0,2)),{hidden:!e.front})),
-  ...(l.labels?primitiveLabels(ps.map(p=>p.slice(0,2)),object.labels):[])];
+ return {vertices,vertices3,ids,cam,primitives:[...faces.sort((a,b)=>a.depth-b.depth),...ordered.map(e=>path(e.pair.map(i=>vertices[i]),{hidden:!e.front,refs:e.pair})),
+  ...(l.labels?primitiveLabels(vertices,ids):[])]};
 }
-export function layerPrimitives(l){
- const group=tools[l.kind].group;
- const [cos,sin]=deg(l.angle),convert=([x,y])=>[x*cos-y*sin+l.x,x*sin+y*cos+l.y];
- const ps=group==='Đồ thị'?graphSegments(l.kind,l.p).map(ps=>path(ps,{graph:true})):group==='Hình khối'?solid(l):planar(l);
- if(l.label)ps.push(label(l.label,l.kind==='point'?.25:.24,l.kind==='point'?.23:.32));
- return ps.map(p=>{
-  if(p.tag==='path')return {...p,pts:p.pts.map(convert)};
-  const [x,y]=convert([p.x,p.y]);return {...p,x,y,rot:p.tag==='ellipse'?l.angle:0};
- });
+export function layerGeometry(l){
+ const group=tools[l.kind].group,[cos,sin]=deg(l.angle),point=([x,y])=>[x*cos-y*sin+l.x,x*sin+y*cos+l.y];
+ const model=group==='Đồ thị'?{primitives:graphSegments(l.kind,l.p).map(ps=>path(ps,{graph:true})),vertices:[],ids:[]}:
+  group==='Hình khối'?solid(l):planar(l);
+ if(l.kind==='point'&&(l.label||l.vertexNames?.[0]))model.primitives.push({...label(vname(l,0,l.label),.25,.23),ref:0});
+ else if(l.label)model.primitives.push(label(l.label,.24,.32));
+ return {...model,vertices:model.vertices.map(point),primitives:model.primitives.map(p=>{
+  if(p.tag==='path')return {...p,pts:p.pts.map(point)};
+  const [x,y]=point([p.x,p.y]);return {...p,x,y,rot:p.tag==='ellipse'?l.angle:0};
+ })};
 }
-
+export function layerPrimitives(l){return layerGeometry(l).primitives;}
 const viewBox=scene=>{
  const q=scene.view, h=q.r*0.625;
  return {l:q.x-q.r,r:q.x+q.r,b:q.y-h,t:q.y+h,w:q.r*2,h:h*2};
@@ -281,7 +368,16 @@ export function sceneSVG(input,{interactive=false,selection=''}={}){
  for(const l of s.layers){
   if(!l.visible)continue;
   out+='<g'+(interactive?dataLayer(l.id):'')+' class="'+(l.id===selection?'ts-selected':'')+'" stroke-linecap="round" stroke-linejoin="round">';
-  for(const p of layerPrimitives(l)){
+  const model=layerGeometry(l);
+  if(interactive&&model.vertices3){
+   const ps=model.primitives.filter(p=>p.tag==='path').flatMap(p=>p.pts);
+   for(const p of model.primitives.filter(p=>p.tag==='ellipse'))ps.push([p.x-p.rx,p.y-p.ry],[p.x+p.rx,p.y+p.ry]);
+   if(ps.length){
+    const pixels=ps.map(project),xs=pixels.map(p=>+p[0]),ys=pixels.map(p=>+p[1]),x=Math.min(...xs)-3,y=Math.min(...ys)-3;
+    out+='<rect x="'+fmt(x)+'" y="'+fmt(y)+'" width="'+fmt(Math.max(...xs)-x+3)+'" height="'+fmt(Math.max(...ys)-y+3)+'" fill="transparent" pointer-events="all"/>';
+   }
+  }
+  for(const p of model.primitives){
    const width=fmt(l.width*1.8), color=l.stroke;
    const dash=p.hidden||l.dashed?' stroke-dasharray="6 5"':'';
    const opts=' stroke="'+color+'" stroke-width="'+width+'"'+dash;
@@ -317,7 +413,24 @@ function dp(pts, eps=.018){
  }
  return !split?[pts[0],pts.at(-1)]:[...dp(pts.slice(0,split+1),eps).slice(0,-1),...dp(pts.slice(split),eps)];
 }
-const coord=([x,y])=>'('+rounded(x)+','+rounded(y)+')';
+const coord=p=>'('+p.map(x=>rounded(x)).join(',')+')';
+function tikzAlias(name,i,prefix){
+ let id=name.normalize('NFD').replace(/[\u0300-\u036f]/gu,'').replace(/[Đđ]/gu,t=>t==='Đ'?'D':'d').replace(/[′']/gu,'p').replace(/[^A-Za-z0-9]+/gu,'-').replace(/^-+|-+$/gu,'');
+ if(!id)id='P';
+ return prefix+'-'+id+'-'+(i+1);
+}
+function vertexTex(name){
+ const match=/^([A-Za-z])(?:_\{?(\d{1,3})\}?)?([′']{0,3})$/u.exec(name);
+ return match?'\\ensuremath{'+match[1]+(match[2]?'_{'+match[2]+'}':'')+"'".repeat(match[3].length)+'}':tex(name);
+}
+function explicitBasis(l,model,scale){
+ const [c,s]=deg(l.angle);
+ const to2=([x,y])=>'('+[x*c-y*s,x*s+y*c].map(v=>rounded(v*Number(scale),6)+'cm').join(',')+')';
+ const [x,y,z]=(model.basis??[[1,0,0],[0,1,0],[0,0,1]].map(p=>point3(p,model.cam))).map(to2);
+ return ['  % Hệ tọa độ thật của khối: chiếu vuông góc các vectơ đơn vị x, y, z.',
+  '  \\begin{scope}[shift={'+coord([l.x,l.y])+'}]',
+  '    \\begin{scope}[x={'+x+'},y={'+y+'},z={'+z+'}]'];
+}
 export function sceneTikz(input){
  const s=normalizeScene(input), b=viewBox(s),g=boundaryGrid(s,b);
  const scale=fmt(Math.min(.66,14/b.w));
@@ -339,25 +452,39 @@ export function sceneTikz(input){
  if(g.showX&&g.showY)out.push('  \\node[below left,font=\\scriptsize] at (0,0) {$O$};');
  for(const [i,l] of s.layers.entries()){
   if(!l.visible)continue;
-  const c='chdfigcolor'+i;
+  const c='chdfigcolor'+i, m=layerGeometry(l);
+  const names=m.ids.map((name,j)=>tikzAlias(name,j,'chd'+(i+1)));
+  const ref=j=>'('+names[j]+')';
+  const outline=p=>[c,'line width='+fmt(l.width*.59)+'pt',...(l.dashed||p.hidden?['densely dashed']:[]),...(p.arrow?['->']:[])];
+  const plot=(line,coords,pad='  ')=>{
+   const lines=[];for(let j=0;j<coords.length;j+=7)lines.push(pad+'  '+coords.slice(j,j+7).join(' '));
+   out.push(pad+'\\draw['+line.join(',')+'] plot coordinates {',...lines,pad+'};');
+  };
   out.push('  % '+tools[l.kind].name,'  \\definecolor{'+c+'}{HTML}{'+l.stroke.slice(1).toUpperCase()+'}');
-  for(const p of layerPrimitives(l)){
-   const st=[c,'line width='+fmt(l.width*.59)+'pt',...(l.dashed||p.hidden?['densely dashed']:[]),...(p.arrow?['->']:[])];
+  if(m.vertices3){
+   out.push(...explicitBasis(l,m,scale));
+   for(const [j,p] of m.vertices3.entries())out.push('      \\coordinate '+ref(j)+' at '+coord(p)+';');
+   for(const p of m.primitives)if(p.points3)plot(outline(p),p.points3.map(coord),'      ');
+   out.push('    \\end{scope}','  \\end{scope}');
+  }else for(const [j,p] of m.vertices.entries())out.push('  \\coordinate '+ref(j)+' at '+coord(p)+';');
+  for(const p of m.primitives){
+   if(p.points3)continue;
+   const st=outline(p), at=p.tag==='path'?'':p.ref===undefined?coord([p.x,p.y]):ref(p.ref);
    if(p.tag==='path'){
     if(p.closed&&(l.fill||p.face))st.push('fill='+c+'!16');
-    const points=(p.graph?dp(p.pts,Math.max(.004,b.w*.0005)):p.pts).map(coord);
+    const points=p.refs?p.refs.map(ref):(p.graph?dp(p.pts,Math.max(.004,b.w*.0005)):p.pts).map(coord);
     if(p.face)out.push('  \\fill['+c+'!16] '+points.join(' -- ')+' -- cycle;');
-    else if(p.graph&&points.length>8){
-     const lines=[];
-     for(let j=0;j<points.length;j+=7)lines.push('    '+points.slice(j,j+7).join(' '));
-     out.push('  \\draw['+st.join(',')+'] plot coordinates {',...lines,'  };');
-    }else out.push('  \\draw['+st.join(',')+'] '+points.join(' -- ')+(p.closed?' -- cycle':'')+';');
+    else if(p.graph&&points.length>8)plot(st,points);
+    else out.push('  \\draw['+st.join(',')+'] '+points.join(' -- ')+(p.closed?' -- cycle':'')+';');
    }else if(p.tag==='ellipse'){
     if(l.fill)st.push('fill='+c+'!16');
     if(Math.abs(p.rot)>1e-8)st.push('rotate around={'+fmt(p.rot)+':'+coord([p.x,p.y])+'}');
-    out.push('  \\draw['+st.join(',')+'] '+coord([p.x,p.y])+' ellipse[x radius='+fmt(p.rx)+',y radius='+fmt(p.ry)+'];');
-   }else if(p.tag==='disk')out.push('  \\fill['+c+'] '+coord([p.x,p.y])+' circle[radius='+fmt(p.r)+'];');
-   else out.push('  \\node['+c+',font=\\small,inner sep=1pt,fill=white] at '+coord([p.x,p.y])+' {'+tex(p.t)+'};');
+    out.push('  \\draw['+st.join(',')+'] '+at+' ellipse[x radius='+fmt(p.rx)+',y radius='+fmt(p.ry)+'];');
+   }else if(p.tag==='disk')out.push('  \\fill['+c+'] '+at+' circle[radius='+fmt(p.r)+'];');
+   else if(p.ref!==undefined){
+    const anchor=m.vertices[p.ref], position=[p.y<anchor[1]?'below':'above',p.x<anchor[0]?'left':'right'].join(' ');
+    out.push('  \\node['+c+','+position+',font=\\small,inner sep=1pt,fill=white] at '+at+' {'+vertexTex(p.t)+'};');
+   }else out.push('  \\node['+c+',font=\\small,inner sep=1pt,fill=white] at '+at+' {'+tex(p.t)+'};');
   }
  }
  return [...out,'\\end{tikzpicture}',''].join('\n');
@@ -370,6 +497,7 @@ const scenes={
  construct:()=>sceneBase([withLayer('triangle',0,{labels:true,fill:true}),withLayer('segment',1,{angle:90,x:-.45, p:{w:2.8},dashed:true}),withLayer('point',2,{x:-.45,y:-1.4,label:'H'})],false,false),
  comparison:()=>sceneBase([withLayer('sine',0),withLayer('cosine',1),withLayer('line',2,{dashed:true,p:{a:0,b:1}})]),
  solid:()=>sceneBase([withLayer('pyramid',0,{labels:true,x:-2.25}),withLayer('cuboid',1,{labels:true,x:2.5})],false,false),
+ oxyz:()=>sceneBase([newLayer('axes3d')],false,false),
  empty:()=>sceneBase([]),
 };
 const rangeControl=(spec,v,key='p')=>'<label class="ts-slider"><span>'+xml(spec.label)+'<output>'+rounded(v)+'</output></span><input type="range" data-field="'+xml(spec.name)+'" data-role="'+key+'" min="'+spec.min+'" max="'+spec.max+'" step="'+spec.step+'" value="'+v+'"></label>';
@@ -387,7 +515,7 @@ export function mountTikzStudio(container,{onInsert}={}){
  let scene=defaultScene(),selected=scene.layers[0].id,drag=null,sequence=scene.layers.length;
  const q=sel=>container.querySelector(sel), ref=()=>scene.layers.find(x=>x.id===selected);
  container.classList.add('ts-studio');
- container.innerHTML='<section class="ts-work"><header class="ts-head"><div><p>XƯỞNG HÌNH TOÁN HỌC</p><h2>ChdTex TikZ Studio</h2><span>Ghép đồ thị, hình phẳng và hình khối trên cùng bản vẽ.</span></div><label>Mẫu mở nhanh<select data-preset><option value="">Chọn một mẫu</option><option value="graph">Parabol và điểm</option><option value="construct">Tam giác và đường cao</option><option value="comparison">So sánh sin và cos</option><option value="solid">Hai hình khối</option><option value="empty">Bản vẽ trắng</option></select></label></header><div class="ts-toolbar"><label class="ts-kind">Loại hình<select data-add-kind>'+makeTools()+'</select></label><button type="button" class="primary" data-act="add">+ Thêm lớp</button><div class="ts-view"><button type="button" data-act="zoomIn" aria-label="Phóng to">+</button><button type="button" data-act="zoomOut" aria-label="Thu nhỏ">−</button><button type="button" data-act="resetView">Đặt lại góc nhìn</button></div>'+switchControl('grid','Lưới',scene.grid,'scene')+switchControl('axes','Trục tọa độ',scene.axes,'scene')+'</div><div class="ts-columns"><div class="ts-stage"><div data-visual tabindex="0" aria-label="Bản vẽ có thể kéo thả. Chọn lớp và dùng phím mũi tên để dịch chuyển."></div><p class="ts-hint">Kéo một hình để dịch chuyển; kéo vùng trống để dời khung nhìn. Dùng các phím mũi tên để chỉnh vị trí. Giữ Shift và kéo hình khối để xoay.</p></div><aside class="ts-aside"><div class="ts-layers"><div class="ts-title"><strong>Danh sách lớp</strong><span data-count></span></div><div data-layer-list></div></div><div class="ts-inspector" data-inspector></div></aside></div><footer class="ts-export"><div class="ts-actions"><button type="button" class="primary" data-act="insert">Chèn TikZ vào LaTeX</button><button type="button" data-act="copy">Sao chép TikZ</button><button type="button" data-act="tex">Tải .tex</button><button type="button" data-act="svg">Tải SVG</button><button type="button" data-act="save">Lưu bản vẽ</button><button type="button" data-act="open">Mở bản vẽ</button><input type="file" accept=".json,application/json" data-file hidden aria-label="Mở tệp ChdTex TikZ Studio"></div><p data-status class="ts-status" role="status" aria-live="polite"></p><label class="ts-code">MÃ TIKZ <textarea rows="8" readonly spellcheck="false" aria-label="Mã TikZ" data-code></textarea></label></footer></section>';
+ container.innerHTML='<section class="ts-work"><header class="ts-head"><div><p>XƯỞNG HÌNH TOÁN HỌC</p><h2>ChdTex TikZ Studio</h2><span>Ghép đồ thị, hình phẳng và hình khối trên cùng bản vẽ.</span></div><label>Mẫu mở nhanh<select data-preset><option value="">Chọn một mẫu</option><option value="graph">Parabol và điểm</option><option value="construct">Tam giác và đường cao</option><option value="comparison">So sánh sin và cos</option><option value="solid">Hai hình khối</option><option value="oxyz">Hình chiếu điểm trong Oxyz</option><option value="empty">Bản vẽ trắng</option></select></label></header><div class="ts-toolbar"><label class="ts-kind">Loại hình<select data-add-kind>'+makeTools()+'</select></label><button type="button" class="primary" data-act="add">+ Thêm lớp</button><div class="ts-view"><button type="button" data-act="zoomIn" aria-label="Phóng to">+</button><button type="button" data-act="zoomOut" aria-label="Thu nhỏ">−</button><button type="button" data-act="resetView">Đặt lại góc nhìn</button></div><label class="ts-kind">Kéo hình khối<select data-solid-drag><option value="spin">Xoay khối</option><option value="move">Dịch chuyển khối</option></select></label>'+switchControl('grid','Lưới',scene.grid,'scene')+switchControl('axes','Trục tọa độ',scene.axes,'scene')+'</div><div class="ts-columns"><div class="ts-stage"><div data-visual tabindex="0" aria-label="Bản vẽ có thể kéo thả. Chọn lớp và dùng phím mũi tên để dịch chuyển."></div><p class="ts-hint">Kéo hình phẳng để dịch chuyển; kéo khối để xoay ngay. Dùng nút chế độ để di chuyển khối, hoặc giữ Shift khi kéo. Kéo vùng trống để dời khung nhìn.</p></div><aside class="ts-aside"><div class="ts-layers"><div class="ts-title"><strong>Danh sách lớp</strong><span data-count></span></div><div data-layer-list></div></div><div class="ts-inspector" data-inspector></div></aside></div><footer class="ts-export"><div class="ts-actions"><button type="button" class="primary" data-act="insert">Chèn TikZ vào LaTeX</button><button type="button" data-act="copy">Sao chép TikZ</button><button type="button" data-act="tex">Tải .tex</button><button type="button" data-act="svg">Tải SVG</button><button type="button" data-act="save">Lưu bản vẽ</button><button type="button" data-act="open">Mở bản vẽ</button><input type="file" accept=".json,application/json" data-file hidden aria-label="Mở tệp ChdTex TikZ Studio"></div><p data-status class="ts-status" role="status" aria-live="polite"></p><label class="ts-code">MÃ TIKZ <textarea rows="8" readonly spellcheck="false" aria-label="Mã TikZ" data-code></textarea></label></footer></section>';
  const visual=q('[data-visual]'), list=q('[data-layer-list]'), inspector=q('[data-inspector]'), code=q('[data-code]'), status=q('[data-status]');
  const notify=t=>status.textContent=t;
  if(typeof onInsert!=='function')q('[data-act=insert]').hidden=true;
@@ -398,16 +526,17 @@ export function mountTikzStudio(container,{onInsert}={}){
  }
  function paintInspector(){
   const l=ref();if(!l){inspector.innerHTML='<p class="ts-muted">Chọn một lớp để chỉnh thông số.</p>';return;}
-  const group=tools[l.kind].group;
+  const group=tools[l.kind].group, geometry=layerGeometry(l);
   inspector.innerHTML='<div class="ts-title"><strong>'+tools[l.kind].name+'</strong><div class="ts-layer-actions"><button type="button" data-act="raise" title="Đưa lên trên" aria-label="Đưa lên trên">↑</button><button type="button" data-act="lower" title="Đưa xuống dưới" aria-label="Đưa xuống dưới">↓</button><button type="button" data-act="clone" title="Nhân lớp" aria-label="Nhân lớp">⧉</button><button type="button" data-act="remove" title="Gỡ lớp" aria-label="Gỡ lớp">×</button></div></div>'+
   (group==='Đồ thị'?'<p class="ts-formula" data-formula>'+xml(curveLabel(l))+'</p>':'')+
   '<div class="ts-props">'+numberControl('x','Tâm x',l.x,-100,100)+numberControl('y','Tâm y',l.y,-100,100)+numberControl('angle','Xoay (°)',l.angle,-180,180,1)+'</div>'+
   '<div class="ts-style"><label>Màu <input type="color" data-role="layer" data-field="stroke" value="'+l.stroke+'"></label>'+numberControl('width','Độ dày',l.width,.4,5)+
   '<label class="ts-label">Nhãn trên hình<input type="text" data-role="layer" data-field="label" maxlength="42" value="'+xml(l.label)+'" placeholder="Ví dụ: A, (P), trục cân"></label></div>'+
-  '<div class="ts-toggles">'+(group==='Đồ thị'||['point','segment','vector','angle','arc','cone','cylinder'].includes(l.kind)?'':switchControl('fill','Tô màu',l.fill))+switchControl('dashed','Nét đứt',l.dashed)+
-  (group==='Đồ thị'||['point','arc','cone','cylinder'].includes(l.kind)?'':switchControl('labels','Nhãn điểm',l.labels))+
-  (group==='Hình khối'?switchControl('hiddenEdges','Nét khuất',l.hiddenEdges):'')+'</div>'+
+  '<div class="ts-toggles">'+(group==='Đồ thị'||['point','segment','vector','angle','arc','cone','cylinder','axes3d','sphere'].includes(l.kind)?'':switchControl('fill','Tô màu',l.fill))+switchControl('dashed','Nét đứt',l.dashed)+
+  (!geometry.ids.length||l.kind==='point'?'':switchControl('labels','Nhãn điểm',l.labels))+
+  (group==='Hình khối'?switchControl('hiddenEdges',l.kind==='axes3d'?'Đường chiếu':'Nét khuất',l.hiddenEdges):'')+'</div>'+
   '<div class="ts-sliders">'+layerFields(l.kind).map(p=>rangeControl(p,l.p[p.name])).join('')+'</div>'+
+  (geometry.ids.length&&l.kind!=='point'?'<details class="ts-vertices"'+(l.labels?' open':'')+'><summary>Đổi tên từng đỉnh / điểm ('+geometry.ids.length+')</summary><div>'+geometry.ids.map((name,i)=>'<label>Điểm '+(i+1)+'<input type="text" maxlength="16" data-role="vertex" data-field="'+i+'" value="'+xml(name)+'" aria-label="Tên điểm '+(i+1)+'"></label>').join('')+'</div><p>Ví dụ S, A′ hoặc A_1. Bật Nhãn điểm để hiện trên hình.</p></details>':'')+
   (group==='Đồ thị'?'<p class="ts-muted">Công thức theo tọa độ cục bộ. Đặt tâm và góc xoay bằng 0 để trùng hệ trục toàn cảnh.</p>':'');
  }
  function refresh(){paintTools();paintInspector();draw();}
@@ -450,7 +579,7 @@ export function mountTikzStudio(container,{onInsert}={}){
     append(o);
     notify('Đã thêm lớp '+tools[kind].name+'.');
    }else if(action==='clone'&&l){
-    append({...l,x:lim(l.x+.4,-100,100),y:lim(l.y+.4,-100,100),p:{...l.p}});
+    append({...l,x:lim(l.x+.4,-100,100),y:lim(l.y+.4,-100,100),p:{...l.p},vertexNames:[...l.vertexNames]});
    }else if(action==='remove'&&l){
     const i=scene.layers.indexOf(l);scene.layers.splice(i,1);selected=scene.layers[Math.min(i,scene.layers.length-1)]?.id??'';refresh();
    }else if((action==='raise'||action==='lower')&&l){
@@ -471,7 +600,7 @@ export function mountTikzStudio(container,{onInsert}={}){
     try{await win.navigator.clipboard.writeText(code.value);notify('Đã sao chép TikZ.');}
     catch{code.focus();code.select();notify('Mã đã được chọn. Nhấn Ctrl+C hoặc ⌘C để sao chép.');}
    }else if(action==='insert'){
-    await onInsert(code.value);notify('Đã chèn hình. Kiểm tra tài liệu có gói tikz trước khi biên dịch.');
+    await onInsert(code.value,{packages:['tikz'],libraries:[]});notify('Đã chèn hình. Kiểm tra tài liệu có gói tikz trước khi biên dịch.');
    }
   }catch(error){notify(error?.message??'Không thực hiện được thao tác.');}
  });
@@ -479,7 +608,8 @@ export function mountTikzStudio(container,{onInsert}={}){
   const f=e.target, name=f.dataset.field, role=f.dataset.role;if(!name)return;
   if(role==='scene'){scene[name]=f.checked;draw();return;}
   const l=ref();if(!l)return;
-  if(role==='p'){
+  if(role==='vertex'){l.vertexNames[Number(name)]=textValue(f.value).slice(0,16);}
+  else if(role==='p'){
    l.p[name]=+f.value;f.closest('label').querySelector('output').value=rounded(+f.value);labelLive();
   }else if(f.type==='checkbox')l[name]=f.checked;
   else if(f.type==='number'){if(f.value!==''&&Number.isFinite(+f.value))l[name]=lim(+f.value,+f.min,+f.max);}
@@ -502,7 +632,7 @@ export function mountTikzStudio(container,{onInsert}={}){
   const r=visual.getBoundingClientRect(),b=viewBox(scene), hit=e.target.closest('[data-ts-layer]')?.dataset.tsLayer, l=hit?scene.layers.find(k=>k.id===hit):null;
   if(l)select(l.id);
   const source=l??scene.view;
-  const spin=Boolean(e.shiftKey&&l&&tools[l.kind].group==='Hình khối');
+  const spin=Boolean(l&&tools[l.kind].group==='Hình khối'&&((q('[data-solid-drag]').value==='spin')!==e.shiftKey));
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,px:source.x,py:source.y,source,sx:b.w/r.width,sy:b.h/r.height,pan:!l,spin,startYaw:l?.p.yaw,startPitch:l?.p.pitch};
   visual.classList.add('dragging');visual.setPointerCapture(e.pointerId);
  });

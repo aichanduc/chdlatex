@@ -29,7 +29,7 @@ function edited(){revision++;updateSourceMode();$('jumpError').hidden=true;markP
 function download(data,name,mime='text/plain;charset=utf-8'){const blob=data instanceof Blob?data:new Blob([data],{type:mime});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 
-let pack=Object.create(null),shelf=[],chosenCode='', studioLoading, aiLoading;
+let pack=Object.create(null),shelf=[],chosenCode='', aiLoading;
 const builtins={'chdexam.sty':chdExam,'slashbox.sty':String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{slashbox}[2026/12/05 ChdTex compatibility shim using diagbox]
 \RequirePackage{diagbox}
@@ -68,7 +68,48 @@ function route(){
   onOpen:openAIFile,
   onDownload:code=>download(code,'chdtex-ban-nhap-ai.tex')
  })).catch(e=>{aiLoading=null;$('aiTools').replaceChildren(text('p','Chưa mở được AI → LaTeX. '+e.message,'panel pad'));});
- if(id==='figures'&&!studioLoading)studioLoading=import('./modules/tikz-studio.mjs?v=0.4.0').then(({mountTikzStudio})=>mountTikzStudio($('studio-root'),{onInsert:s=>insertBody(s,{tikz:true})})).catch(e=>{studioLoading=null;$('studio-root').replaceChildren(text('p','Chưa mở được xưởng TikZ: '+e.message));});
+ if(id==='figures')loadFigureTab();
+
+}
+const figureRoutes={
+ solid:[()=>import('./modules/tikz-studio.mjs?v=0.6.0'),'mountTikzStudio','studio-root'],
+ graph:[()=>import('./modules/graph-studio.mjs?v=0.6.0'),'mountGraphStudio','graph-root'],
+ visual:[()=>import('./modules/math-visuals.mjs?v=0.6.0'),'mountMathVisuals','visual-root']
+};
+const figureTabs=[...$('figureTabs').querySelectorAll('[role="tab"]')];
+let figureTab='solid';
+const mountedFigureTabs=new Map();
+function insertFigure(code,meta={}){
+ if(typeof code==='string'&&code.trim())insertBody(code,{...meta,tikz:/tikzpicture/.test(code)});
+}
+function downloadFigure(code,filename='chdtex-hinh.tex',packages=[]){
+ if(filename&&typeof filename==='object'){packages=filename.packages;filename=filename.name}
+ const needed=knownPackages(Array.isArray(packages)?packages:packages?.packages);
+ const prefix=needed.length?'\\usepackage{'+needed.join(',')+'}\n':'';
+ const safeName=typeof filename==='string'&&/^[a-z0-9._-]+\.tex$/i.test(filename)?filename:'chdtex-hinh.tex';
+ download(prepareLatex(prefix+code,{packages:currentPackages()}).source,safeName);
+}
+function loadFigureTab(){
+ const id=figureTab,[get,fn,mount]=figureRoutes[id];
+ if(mountedFigureTabs.has(id))return;
+ const task=get().then(mod=>mod[fn]($(mount),{onInsert:insertFigure,onDownload:downloadFigure})).catch(e=>{
+  mountedFigureTabs.delete(id);$(mount).replaceChildren(text('p','Chưa mở được công cụ này. '+e.message,'panel pad'));
+ });
+ mountedFigureTabs.set(id,task);
+}
+function selectFigureTab(btn,focus=false){
+ figureTab=btn.dataset.figureTab;
+ for(const t of figureTabs){const active=t===btn;t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;$(t.getAttribute('aria-controls')).hidden=!active}
+ if(focus)btn.focus();
+ loadFigureTab();
+}
+for(const [i,t] of figureTabs.entries()){
+ t.onclick=()=>selectFigureTab(t);
+ t.onkeydown=e=>{
+  const len=figureTabs.length;
+  const next=e.key==='ArrowRight'?(i+1)%len:e.key==='ArrowLeft'?(i+len-1)%len:e.key==='Home'?0:e.key==='End'?len-1:-1;
+  if(next>=0){e.preventDefault();selectFigureTab(figureTabs[next],true)}
+ };
 }
 async function openAIFile(code){
  await ready;
@@ -88,14 +129,27 @@ function commandIndex(tex,pattern){
  return tex.replace(/(?:\\\\|\\%|%[^\r\n]*)/g,s=>s.startsWith('%')?' '.repeat(s.length):s)
  .search(pattern);
 }
-function insertBody(s,{tikz=false}={}){
+const visualPackages=['tikz','pgfplots','tkz-tab','booktabs','amsmath','amssymb','xcolor','graphicx'];
+function knownPackages(packages){return Array.isArray(packages)?visualPackages.filter(p=>packages.includes(p)):[]}
+const visualLibraries=['calc','angles','quotes','arrows.meta','positioning','intersections','patterns','decorations.markings','shapes.geometric','3d'];
+function insertBody(s,{tikz=false,packages=[],libraries=[]}={}){
  let value=files[main];
- const dependencies=packageDependencies(value), required=[];
- if(tikz&&!dependencies.includes('tikz')&&!/(?:^|\n)\s*\\documentclass\s*\[[^\]]*\btikz\b[^\]]*\]\s*\{standalone\}/.test(value))required.push('tikz');
- if(/\\tkzTab(?:Init|Line|Var)\b/.test(s)&&!dependencies.some(p=>p==='tkz-tab'||p==='tkz-tab-vn'))required.push('tkz-tab');
- if(required.length){
-  const begin=commandIndex(value,/\\begin\s*\{document\}/);
-  if(begin>=0)value=value.slice(0,begin)+'\\usepackage{'+required.join(',')+'}\n'+value.slice(begin);
+ const dependencies=packageDependencies(value), asks=new Set(knownPackages(packages));
+ if(tikz)asks.add('tikz');
+ if(/\\tkzTab(?:Init|Line|Var)\b/.test(s))asks.add('tkz-tab');
+ const required=visualPackages.filter(p=>asks.has(p)&&!dependencies.includes(p)
+  &&!(p==='tikz'&&/(?:^|\n)\s*\\documentclass\s*\[[^\]]*\btikz\b[^\]]*\]\s*\{standalone\}/.test(value))
+  &&!(p==='tkz-tab'&&dependencies.includes('tkz-tab-vn')));
+ const declaredLibs=[...value.matchAll(/\\usetikzlibrary\s*\{([^}]*)\}/g)].flatMap(m=>m[1].split(',').map(x=>x.trim()));
+ const neededLibs=visualLibraries.filter(p=>Array.isArray(libraries)&&libraries.includes(p)&&!declaredLibs.includes(p));
+ const head=(required.length?'\\usepackage{'+required.join(',')+'}\n':'')+(neededLibs.length?'\\usetikzlibrary{'+neededLibs.join(',')+'}\n':'');
+ const begin=commandIndex(value,/\\begin\s*\{document\}/);
+ if(head){
+  if(begin>=0)value=value.slice(0,begin)+head+value.slice(begin);
+  else if(!/\\documentclass\b/i.test(value)&&(packages.length||libraries.length)){
+   // Explicit dependency declarations may be prepended to a body-only source.
+   value=head+value;
+  }
  }
  const end=commandIndex(value,/\\end\s*\{document\}/);
  const at=end<0?value.length:end;
@@ -313,4 +367,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.5.1').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.6.0').catch(()=>{});
