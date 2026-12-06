@@ -463,7 +463,16 @@ export function sceneTikz(input){
   out.push('  % '+tools[l.kind].name,'  \\definecolor{'+c+'}{HTML}{'+l.stroke.slice(1).toUpperCase()+'}');
   if(m.vertices3){
    out.push(...explicitBasis(l,m,scale));
-   for(const [j,p] of m.vertices3.entries())out.push('      \\coordinate '+ref(j)+' at '+coord(p)+';');
+   // Keep the source editable as a construction, not four unrelated points.
+   const derived=l.kind==='axes3d' ? [
+    '(\\ChdMx,\\ChdMy,\\ChdMz)','(\\ChdMx,\\ChdMy,0)','(\\ChdMx,0,0)','(0,\\ChdMy,0)'
+   ] : [];
+   if(derived.length){
+    out.push('      % Sửa ba thành phần của điểm M; P, X và Y tự cập nhật.');
+    for(const [axis,value] of ['x','y','z'].map((axis,j)=>[axis,m.vertices3[4][j]]))
+     out.push('      \\def\\ChdM'+axis+'{'+rounded(value)+'}');
+   }
+   for(const [j,p] of m.vertices3.entries())out.push('      \\coordinate '+ref(j)+' at '+(derived[j-4]??coord(p))+';');
    for(const p of m.primitives)if(p.points3)plot(outline(p),p.points3.map(coord),'      ');
    out.push('    \\end{scope}','  \\end{scope}');
   }else for(const [j,p] of m.vertices.entries())out.push('  \\coordinate '+ref(j)+' at '+coord(p)+';');

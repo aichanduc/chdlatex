@@ -72,7 +72,7 @@ function route(){
 
 }
 const figureRoutes={
- solid:[()=>import('./modules/tikz-studio.mjs?v=0.6.0'),'mountTikzStudio','studio-root'],
+ solid:[()=>import('./modules/tikz-studio.mjs?v=0.6.1'),'mountTikzStudio','studio-root'],
  graph:[()=>import('./modules/graph-studio.mjs?v=0.6.0'),'mountGraphStudio','graph-root'],
  visual:[()=>import('./modules/math-visuals.mjs?v=0.6.0'),'mountMathVisuals','visual-root']
 };
@@ -367,4 +367,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.6.0').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.6.1').catch(()=>{});

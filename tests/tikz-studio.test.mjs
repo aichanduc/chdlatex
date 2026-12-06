@@ -118,8 +118,11 @@ test('Oxyz construction preserves coordinates of the point and its projection to
  assert.deepEqual(model.vertices3[5],[1.7,1.5,0]);
  assert.equal(model.basis[2][0],0);
  const output=sceneTikz({layers:[layer],axes:false,grid:false});
- assert.match(output,/\\coordinate \(chd1-M-5\) at \(1\.7,1\.5,2\.4\)/);
- assert.match(output,/\\coordinate \(chd1-P-6\) at \(1\.7,1\.5,0\)/);
+ assert.ok(output.includes(String.raw`\def\ChdMx{1.7}`));
+ assert.ok(output.includes(String.raw`(\ChdMx,\ChdMy,\ChdMz)`));
+ assert.ok(output.includes(String.raw`(\ChdMx,\ChdMy,0)`));
+ assert.ok(output.includes(String.raw`(\ChdMx,0,0)`));
+ assert.ok(output.includes(String.raw`(0,\ChdMy,0)`));
  assert.match(output,/densely dashed\] \(chd1-M-5\) -- \(chd1-P-6\)/);
  assert.doesNotMatch(sceneTikz({layers:[{...layer,hiddenEdges:false}],axes:false,grid:false}),/densely dashed/);
 });
@@ -133,4 +136,11 @@ test('cone contour generators lie in the tangent planes containing the view dire
  }
  const top={...layer,p:{...layer.p,pitch:84,h:.2,r:4}};
  assert.equal(layerGeometry(top).primitives.filter(x=>x.refs?.includes(1)&&x.tag==='path').length,0);
+});
+
+test('multiple Oxyz layers scope component macros and preserve renamed nodes',()=>{
+ const a=newLayer('axes3d',0),b=newLayer('axes3d',1);b.p={...b.p,mx:0,my:-2.3,mz:-1.5};
+ b.vertexNames=['O','x','y','z','Q','H','X','Y'];
+ const code=sceneTikz({layers:[a,b],axes:false,grid:false});
+ for(const value of [String.raw`\def\ChdMx{0}`,String.raw`\def\ChdMy{-2.3}`,'chd2-Q-5','chd2-H-6'])assert.ok(code.includes(value),value);
 });
