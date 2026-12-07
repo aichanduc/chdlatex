@@ -64,3 +64,4 @@ main{margin-left:var(--nav-width);transition:margin-left .22s ease}
 .find-actions button{padding:4px 8px;font-size:12px}
 .find-panel small{color:var(--muted)}
 #templates{scroll-margin-top:62px}
+html{scroll-padding-top:64px}

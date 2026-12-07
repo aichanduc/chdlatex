@@ -207,7 +207,7 @@ for(const id of ['latexProfile','main3Solutions','main3Font'])$(id).onchange=()=
 $('main3Example').onclick=async()=>{
  await ready;
  if(stdChanged()&&!confirm('Thay nội dung tệp chính bằng đoạn thử MAIN3? Các tệp phụ vẫn được giữ.'))return;
- files[main]=MAIN3_EXAMPLE; active=main;sync();edited();source.focus();
+ files[main]=MAIN3_EXAMPLE; active=main;sync();edited();source.focus({preventScroll:true});
 };
 source.addEventListener('input',()=>{files[active]=source.value;count();edited()});
 source.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();insert('  ')}});
@@ -481,4 +481,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.0').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.1').catch(()=>{});
