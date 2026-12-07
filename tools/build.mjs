@@ -1,5 +1,5 @@
 import {cp,mkdir,rm,writeFile,readdir} from 'node:fs/promises';
-const files=['index.html','style.css','mark.svg','manifest.webmanifest','icon-192.png','icon-512.png','offline.js','app.mjs','modules','vendor','packages/ctan-tkz-linknodes.zip','packages/tkz-linknodes.sty'];
+const files=['index.html','style.css','mark.svg','manifest.webmanifest','icon-192.png','icon-512.png','offline.js','app.mjs','modules','template-previews','vendor','packages/ctan-tkz-linknodes.zip','packages/tkz-linknodes.sty'];
 const root=new URL('../',import.meta.url);
 const dist=new URL('dist/',root);
 await rm(dist,{recursive:true,force:true});await mkdir(new URL('packages/',dist),{recursive:true});

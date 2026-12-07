@@ -45,3 +45,22 @@ main{margin-left:var(--nav-width);transition:margin-left .22s ease}
 .figure-tabs{display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding:0 0 9px;margin:0 0 12px}.figure-tabs button{padding:8px 12px;font-size:13px}.figure-tabs button[aria-selected=true]{background:#147452;border-color:#147452;color:#fff}.figure-tabs button span{margin-right:4px}.mv-panel{border-top:3px solid #32977b}.mv-head{display:flex;justify-content:space-between;align-items:end;gap:9px;flex-wrap:wrap;margin-bottom:12px}.mv-head span{font-size:10px;letter-spacing:.12em;font-weight:750;color:#147252}.mv-head h2{margin:4px 0 0;letter-spacing:-.03em}.mv-head label,.mv-grid label,.mv-code{font-size:12px;color:var(--ink);font-weight:700}.mv-grid{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr);gap:14px;align-items:start}.mv-grid p{font-size:13px;margin:4px 0 7px}.mv-panel textarea{min-height:100px;height:136px;border:1px solid var(--edge);border-radius:8px;margin:5px 0 7px}.mv-panel .mv-code{display:block;margin-top:9px}.mv-code textarea{height:154px;background:#f8fbfd}.mv-stage{padding:8px;border:1px solid var(--edge);border-radius:10px;background:#fbfefe;min-height:150px;display:grid;align-items:center;overflow:hidden}.mv-svg{width:100%;display:block}.mv-svg text{fill:#263e53;font:14px system-ui,sans-serif}.mv-svg text.mv-small{font-size:11px}.mv-svg line{stroke:#617b8f;stroke-width:1.5}.mv-svg .mv-box{fill:#e9faf3;stroke:#59a791}.mv-svg .mv-outer{fill:#fff;stroke:#9ab2c4}.mv-svg .mv-bar{fill:#b8ebdc;stroke:#28776b}.mv-svg line.mv-emphasis{stroke:#16775c;stroke-width:3}.mv-panel [data-mv-status]{font-size:12px}.mv-panel [data-kind=error]{color:#a72837}@media(max-width:900px){.mv-grid{grid-template-columns:1fr}}
 
 .compile-controls{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px}.live-compile{display:inline-flex;align-items:center;gap:7px;cursor:pointer;min-height:40px;padding:6px 10px;border:1px solid var(--edge);border-radius:9px;background:var(--white);font-weight:650;white-space:nowrap}.live-compile input{margin:0;width:16px;height:16px;accent-color:var(--green);cursor:pointer}.live-compile:has(input:checked){border-color:#b4decf;background:#edf9f4;color:#145a42}.live-compile input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+
+/* Main LaTeX gallery: real first pages rasterized from the template PDFs. */
+.main-template{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.main-template .row{margin-top:auto;padding-top:12px}
+.main-template .main-thumb{display:block;width:100%;height:244px;padding:13px 14px 0;margin-bottom:13px;background:linear-gradient(155deg,#eaf1f6,#dae8ed);border:1px solid var(--edge);border-radius:12px;overflow:hidden;text-decoration:none}
+.main-template .main-thumb:hover{background:#dcefe8}
+.main-thumb img{display:block;width:min(100%,232px);height:auto;margin:auto;background:white;border:1px solid #d4e0e9;box-shadow:0 4px 18px #142d4b21;transition:transform .18s ease}
+.main-thumb:hover img{transform:translateY(-3px)}
+.main-template details{max-width:100%}
+@media(max-width:520px){.main-template .main-thumb{height:225px}}
+@media(prefers-reduced-motion:reduce){.main-thumb img{transition:none}}
+.find-panel{padding:10px 12px;background:#f0f8f5;border-block:1px solid var(--edge)}
+.find-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.find-fields label{display:grid;gap:4px;font-size:12px;font-weight:650;min-width:0}
+.find-fields input{width:100%;min-width:0;font:13px ui-monospace,monospace}
+.find-actions{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 5px}
+.find-actions button{padding:4px 8px;font-size:12px}
+.find-panel small{color:var(--muted)}
+#templates{scroll-margin-top:62px}

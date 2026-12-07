@@ -2,9 +2,10 @@ import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
 import {sampleBody,snippets,lessons,recipeFields,makeRecipe} from './modules/latex-library.mjs?v=0.4.1';
 import {prepareLatex,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.5.1';
-import {readShelf,starters} from './modules/shelf.mjs?v=0.5.1';
+import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.5.1';
 import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
+import {findText,countText} from './modules/editor-find.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex';
@@ -53,7 +54,7 @@ function markPdf(){
  $('openPdf').disabled=$('downloadPdf').disabled=!pdfUrl||stale;
  $('syncOpen').disabled=$('syncLine').disabled=!syncResult?.syncTeX||stale;
 }
-function edited(){revision++;updateSourceMode();$('jumpError').hidden=true;markPdf();markEditedStatus();persist();scheduleLive()}
+function edited(){revision++;if(!$('findPanel').hidden)updateFind();updateSourceMode();$('jumpError').hidden=true;markPdf();markEditedStatus();persist();scheduleLive()}
 function download(data,name,mime='text/plain;charset=utf-8'){const blob=data instanceof Blob?data:new Blob([data],{type:mime});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 
@@ -85,7 +86,7 @@ function sync(){
  const fill=(el,names,choice)=>{el.replaceChildren(...names.map(x=>new Option(x,x)));el.value=choice};
  const names=Object.keys(files);fill($('activeFile'),names,active);fill($('mainFile'),names.filter(n=>/\.tex$/i.test(n)&&typeof files[n]==='string'),main);
  source.disabled=typeof files[active]!=='string';source.value=source.disabled?'[Tệp nhị phân đi kèm khi biên dịch]':files[active];
- $('remove').disabled=active===main;count();updateSourceMode();
+ $('remove').disabled=active===main;count();updateSourceMode();if(!$('findPanel').hidden)updateFind();
 }
 function route(){
  let id=location.hash.slice(1);if(id==='studio')id='figures';if(!['editor','figures','tools','templates','packages','learn','ai'].includes(id))id='editor';
@@ -101,7 +102,7 @@ function route(){
 
 }
 const figureRoutes={
- solid:[()=>import('./modules/tikz-studio.mjs?v=0.6.1'),'mountTikzStudio','studio-root'],
+ solid:[()=>import('./modules/tikz-studio.mjs?v=0.7.0'),'mountTikzStudio','studio-root'],
  graph:[()=>import('./modules/graph-studio.mjs?v=0.6.0'),'mountGraphStudio','graph-root'],
  visual:[()=>import('./modules/math-visuals.mjs?v=0.6.0'),'mountMathVisuals','visual-root']
 };
@@ -140,13 +141,19 @@ for(const [i,t] of figureTabs.entries()){
   if(next>=0){e.preventDefault();selectFigureTab(figureTabs[next],true)}
  };
 }
-async function openAIFile(code){
+async function openNewTex(code,filename){
  await ready;
  if(Object.keys(files).length>=120||Object.values(files).reduce((n,v)=>n+dataSize(v),0)+dataSize(code)>LIMIT)throw Error('Dự án đã gần mức giới hạn. Hãy tải mã .tex thay vì thêm tệp.');
- let newName='ai-ban-nhap.tex';
- for(let i=2;Object.hasOwn(files,newName);i++)newName='ai-ban-nhap-'+i+'.tex';
+ const stem=filename.replace(/\.tex$/i,'');
+ let newName=stem+'.tex';
+ for(let i=2;Object.hasOwn(files,newName);i++)newName=stem+'-'+i+'.tex';
  files[newName]=code;main=active=newName;sync();edited();location.hash='editor';
- requestAnimationFrame(()=>source.focus());toast('Đã mở '+newName+'. Tệp cũ vẫn còn trong dự án. Hãy kiểm tra trước khi biên dịch.');
+ requestAnimationFrame(()=>source.focus());
+ return newName;
+}
+async function openAIFile(code){
+ const newName=await openNewTex(code,'ai-ban-nhap.tex');
+ toast('Đã mở '+newName+'. Tệp cũ vẫn còn trong dự án.');
 }
 function insert(s){
  if(source.disabled){toast('Chọn tệp văn bản trước khi chèn.');return}
@@ -204,6 +211,61 @@ $('main3Example').onclick=async()=>{
 };
 source.addEventListener('input',()=>{files[active]=source.value;count();edited()});
 source.addEventListener('keydown',e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();insert('  ')}});
+const findPanel=$('findPanel'),findInput=$('findText'),replaceInput=$('replaceText');
+let lastReplace;
+function findMessage(message){$('findStatus').textContent=message;}
+function updateFind(){
+ const n=source.disabled?0:countText(source.value,findInput.value);
+ for(const id of ['findPrev','findNext','replaceOne','replaceAll'])$(id).disabled=!n;
+ $('replaceUndo').disabled=!(lastReplace&&lastReplace.path===active&&lastReplace.revision===revision);
+ findMessage((findInput.value?n+' kết quả trong ': 'Chỉ tìm trong ')+active+' · phân biệt hoa thường.');
+}
+function showFind(open){
+ findPanel.hidden=!open;$('findToggle').setAttribute('aria-expanded',String(open));
+ if(open){
+  const selected=source.disabled?'':source.value.slice(source.selectionStart,source.selectionEnd);
+  if(selected&&selected.length<=400&&!selected.includes('\n'))findInput.value=selected;
+  updateFind();findInput.focus();findInput.select();
+ }else source.focus();
+}
+function focusMatch(at,length){
+ source.focus();source.setSelectionRange(at,at+length);
+ const line=source.value.slice(0,at).split('\n').length;
+ const height=parseFloat(getComputedStyle(source).lineHeight);
+ if(Number.isFinite(height))source.scrollTop=Math.max(0,(line-3)*height);
+}
+function moveFind(backward=false){
+ const q=findInput.value;
+ const at=findText(source.value,q,{from:backward?source.selectionStart-q.length:source.selectionEnd,backward});
+ if(at>=0)focusMatch(at,q.length);
+}
+function replaceMatches(all=false){
+ const q=findInput.value,withText=replaceInput.value,original=source.value;
+ const n=countText(original,q);if(!n||source.disabled)return;
+ const total=Object.values(files).reduce((sum,v)=>sum+dataSize(v),0);
+ if(total+(all?n:1)*(dataSize(withText)-dataSize(q))>LIMIT){findMessage('Không thay thế: dự án sẽ vượt 30 MB.');return}
+ const start=source.selectionStart,end=source.selectionEnd;
+ if(!all&&original.slice(start,end)!==q){moveFind();return}
+ if(all&&!confirm('Thay '+n+' kết quả trong '+active+'?'))return;
+ if(all)source.value=original.replaceAll(q,()=>withText);else source.setRangeText(withText,start,end,'end');
+ files[active]=source.value;count();edited();
+ lastReplace={path:active,revision,original,start,end};updateFind();
+ findMessage('Đã thay '+(all?n:1)+' kết quả trong '+active+'.');
+}
+$('findToggle').onclick=()=>showFind(findPanel.hidden);
+$('findClose').onclick=()=>showFind(false);
+$('findPrev').onclick=()=>moveFind(true);
+$('findNext').onclick=()=>moveFind();
+$('replaceOne').onclick=()=>replaceMatches();
+$('replaceAll').onclick=()=>replaceMatches(true);
+$('replaceUndo').onclick=()=>{
+ if(!lastReplace||lastReplace.revision!==revision||lastReplace.path!==active)return;
+ const {original,start,end}=lastReplace;lastReplace=null;
+ files[active]=source.value=original;count();edited();focusMatch(start,end-start);findMessage('Đã hoàn tác lần thay gần nhất.');
+};
+findInput.oninput=updateFind;
+findInput.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();moveFind(e.shiftKey)}};
+findPanel.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();showFind(false)}};
 $('mainFile').onchange=()=>{main=$('mainFile').value;active=main;sync();edited()};
 $('activeFile').onchange=()=>{active=$('activeFile').value;sync()};
 $('remove').onclick=()=>{if(active!==main&&confirm('Gỡ tệp '+active+' khỏi dự án?')){delete files[active];active=main;sync();edited()}};
@@ -342,10 +404,21 @@ function useTemplate(item){
 function stdChanged(){return (!!files[main]?.trim()&&files[main]!==sampleBody) || Object.keys(files).some(n=>n!==fileLabel)}
 function renderShelf(){
  const list=$('shelfList'),q=lookup($('shelfSearch').value.trim()), kind=$('shelfKind').value;
- list.replaceChildren();for(const i of [...starters,...shelf].filter(i=>(!kind||i.kind===kind)&&lookup(i.name+' '+i.description).includes(q))){
+ list.replaceChildren();for(const i of [...starters,...shelf].filter(i=>(!kind||(kind==='main'?Boolean(i.preview):i.kind===kind))&&lookup(i.name+' '+i.description+' '+(i.category||'')).includes(q))){
  const card=box(i.name),row=text('div','','row');
- card.append(text('span',i.kind==='project'?'Mẫu dự án':'Đoạn mã','tag'),text('p',i.description));
- row.append(btn(i.kind==='project'?'Mở mẫu':'Chèn mã',()=>i.kind==='project'?useTemplate(i):insertBody(i.value,{tikz:/\\begin\s*\{tikzpicture\}/.test(i.value)})));
+ if(i.preview){
+  card.classList.add('main-template');
+  const thumb=text('a','','main-thumb'),img=document.createElement('img');
+  thumb.href=i.preview;thumb.target='_blank';thumb.rel='noopener';thumb.title='Xem ảnh toàn trang';
+  img.src=i.preview;img.alt='Xem trang PDF mẫu: '+i.name;img.loading='lazy';img.width=700;img.height=990;
+  thumb.append(img);card.prepend(thumb);
+ }
+ card.append(text('span',i.category||(i.kind==='project'?'Mẫu dự án':'Đoạn mã'),'tag'),text('p',i.description));
+ if(i.preview){
+  const open=btn('Mở tệp mới',async()=>{
+   try{const filename=await openNewTex(i.code,i.filename);toast('Đã mở '+filename+'. Không ghi đè tệp cũ.')}catch(e){toast(e.message)}
+  });open.classList.add('primary');row.append(open,btn('Tải .tex',()=>download(i.code,i.filename)));
+ }else row.append(btn(i.kind==='project'?'Mở mẫu':'Chèn mã',()=>i.kind==='project'?useTemplate(i):insertBody(i.value,{tikz:/\\begin\s*\{tikzpicture\}/.test(i.value)})));
  if(i.code||i.kind==='snippet'){const peek=text('details'), label=text('summary','Xem mã nguồn'), pre=text('pre',i.code||i.value,'code-preview');peek.append(label,pre);card.append(peek)}
  if(!i.id.startsWith('std-'))row.append(btn('Gỡ',async()=>{if(!confirm('Gỡ mục '+i.name+' khỏi thư viện?'))return;
   try{const next=shelf.filter(o=>o.id!==i.id);await store('shelf',next);shelf=next;renderShelf()}catch{toast('Không cập nhật được thư viện.')}}));
@@ -408,4 +481,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.6.2').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.0').catch(()=>{});

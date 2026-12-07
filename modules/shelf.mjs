@@ -1,8 +1,12 @@
 import {LIMIT,backup,restore} from './project.mjs';
 import {libraryProjects,librarySnippets} from './latex-library.mjs?v=0.4.1';
 import {prepareLatex,MAIN3_EXAMPLE} from './latex-input.mjs?v=0.5.1';
+import {mainTemplates} from './main-templates.mjs';
 const main3Code=prepareLatex(MAIN3_EXAMPLE,{profile:'main3',packages:['tkz-linknodes']}).source;
 export const starters=[
+ ...mainTemplates.map(({id,name,category,description,filename,code})=>({
+  id:'std-main-'+id,kind:'project',name,category,description,filename,preview:'template-previews/'+id+'.webp',code,value:backup({'main.tex':code},'main.tex')
+ })),
  {id:'std-p-main3-full',kind:'project',name:'MAIN3 · Preamble đầy đủ',description:'Lớp book A4, bảng biến thiên, MathRSFS, FontAwesome, TikZ 3D và các thư viện PGFPlots.',code:main3Code,value:backup({'main.tex':main3Code},'main.tex')},
  ...libraryProjects.map(([id,name,description,code])=>({id:'std-p-'+id,kind:'project',name,description,code,value:backup({'main.tex':code},'main.tex')})),
  ...librarySnippets.map(([id,name,description,value])=>({id:'std-s-'+id,kind:'snippet',name,description,value}))
