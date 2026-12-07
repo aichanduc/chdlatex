@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareLatex} from '../modules/latex-input.mjs';
+import {prepareLatex,rewriteExamMode} from '../modules/latex-input.mjs';
 const t=String.raw;
 
 test('standalone LaTeX is not modified at all',()=>{
@@ -65,7 +65,7 @@ Bảng biến thiên $\mathbb R$.
 \choice{1}{\True 0}{2}{3}
 \end{ex}`;
  let out=prepareLatex(src,{packages:{'ex_test.sty':'private style','chdexam.sty':'fallback'}});
- assert.match(out.source,/\\usepackage\{ex_test\}/);
+ assert.match(out.source,/\\usepackage\[dethi\]\{ex_test\}/);
  assert.ok(!out.source.includes('chdexam'));
  assert.ok(!out.source.includes('fontenc'));
  out=prepareLatex(src,{packages:['chdexam.sty']});
@@ -145,4 +145,39 @@ test('MAIN3 defaults do not override explicit options or modify a complete docum
  assert.equal([...result.source.matchAll(/\\usetikzlibrary\{calc\}/g)].length,1);
  const full=String.raw`\documentclass{article}\begin{document}Giữ nguyên.\end{document}`;
  assert.equal(prepareLatex(full,{profile:'main3',useFourier:true,solutions:true}).source,full);
+});
+
+test('explicit exam mode rewrites only render copy and keeps original line numbers',()=>{
+ const src=t`% \usepackage[loigiai]{ex_test}
+\documentclass[12pt]{article}
+\PassOptionsToPackage{%
+ solcolor,
+ option={a,b}
+}{ex_test}
+\usepackage[loigiai,
+ color]{ex_test}
+\usepackage{booktabs}
+\begin{document}
+\begin{ex}Prompt. \loigiai{Solution.}\end{ex}
+\end{document}`;
+ const result=prepareLatex(src,{examMode:'dethi'});
+ assert.match(result.source,/^% \\usepackage\[loigiai\]\{ex_test\}/);
+ assert.match(result.source,/\\PassOptionsToPackage\{option=\{a,b\},dethi/);
+ assert.match(result.source,/\\usepackage\[dethi\s*\]\{ex_test\}/);
+ assert.match(result.source,/\\usepackage\{booktabs\}/);
+ assert.equal(result.source.split('\n').length,src.split('\n').length);
+ assert.equal(result.toOriginalLine(11),11);
+ assert.equal(prepareLatex(src,{examMode:'source'}).source,src);
+ assert.equal(rewriteExamMode(t`\usepackage[loigiai]{ex_test}`,'dethi'),t`\usepackage[dethi]{ex_test}`);
+ assert.equal(rewriteExamMode(t`\usepackage[opt,dethi]{ex_test,x}`,'loigiai'),t`\PassOptionsToPackage{loigiai}{ex_test}\usepackage[opt]{ex_test,x}`);
+ assert.equal(rewriteExamMode(t`\usepackage[loigiai]{sty/ex_test}`,'dethi'),t`\usepackage[dethi]{sty/ex_test}`);
+ assert.equal(rewriteExamMode(t`\RequirePackage[solutions]{chdexam}`,'dethi'),t`\RequirePackage{chdexam}`);
+});
+test('inferred package and mode in both profiles, with independent demo fallback',()=>{
+ const src=t`\begin{ex}Prompt. \loigiai{Solution.}\end{ex}`;
+ for(const profile of ['auto','main3']){
+  assert.match(prepareLatex(src,{profile,examMode:'loigiai',packages:['ex_test.sty','chdexam.sty']}).source,/\\usepackage\[loigiai\]\{ex_test\}/);
+  assert.match(prepareLatex(src,{profile,examMode:'dethi',packages:['ex_test.sty']}).source,/\\usepackage\[dethi\]\{ex_test\}/);
+  assert.match(prepareLatex(src,{profile,examMode:'loigiai',packages:['chdexam.sty']}).source,/\\usepackage\[solutions\]\{chdexam\}/);
+ }
 });

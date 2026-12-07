@@ -39,7 +39,7 @@ Trong **Soạn LaTeX**, chọn **Cấu hình đoạn rời → MAIN3 · Đầy �
 - Công thức AMS, `mathrsfs`; bố cục `adjustbox`, `fancyhdr`, `graphicx`, `wrapfig`, `enumerate`.
 - TikZ, PGFPlots 1.18 (`fillbetween`), `tkz-euclide`, `tikz-3dplot`, `tkz-tab`, `tkz-linknodes`, và các thư viện vẽ như `calc`, `intersections`, `angles`, `quotes`, `positioning`, `decorations` và `patterns`.
 - FontAwesome và bảng ô chéo `diagbox` (hỗ trợ lệnh cũ của slashbox). Nếu có `tkz-tab-vn.sty` trong dự án hoặc kho riêng, ChdTex ưu tiên bản đó cho đoạn rời. Tùy chọn **Toán Fourier NC** dùng kiểu chữ Toán Fourier, còn văn bản tiếng Việt dùng T5/VnTeX.
-- Nếu nạp `ex_test.sty`, **Hiện lời giải** chuyển giữa `[dethi]` và `[loigiai]` cho đoạn rời do ChdTex bọc. Không tự thay tùy chọn `\usepackage` người dùng đã khai báo. Khi thiếu gói riêng, phần tương thích chỉ hỗ trợ cú pháp câu hỏi thường gặp.
+- **Chế độ ex_test** hoạt động ở cả **Tự nhận diện**, **MAIN3** và tài liệu đầy đủ. Chọn **Đề · Ẩn lời giải [dethi]** (mặc định), **Hiện lời giải [loigiai]**, hoặc **Theo mã nguồn** để dùng tùy chọn gốc. Chế độ Đề/Lời giải thay tùy chọn cạnh tranh trên bản biên dịch; không ghi đè tệp đang sửa. Gói ex_test thực chỉ được dùng khi đã có trong dự án hoặc kho gói cá nhân. Nếu chưa nạp, mẫu tối giản không thay thế định dạng đầy đủ của ex_test.
 
 **Hiện mã đầy đủ** chèn phần khai báo vào tệp khi muốn tự chỉnh hoặc mang sang máy khác. File đã có `\documentclass` không bị sửa. ChdTex không chạy PHP của dự án tham khảo và không gửi nguồn sang TeXLive.net.
 

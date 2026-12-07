@@ -39,6 +39,60 @@ function readPackageDeclarations(mask) {
   return used;
 }
 
+const examModeOptions=new Set(['dethi','loigiai','color','solcolor','book']);
+const fallbackModeOptions=new Set(['dethi','loigiai','solutions']);
+const isExamMode=mode=>mode==='dethi'||mode==='loigiai';
+function optionParts(value){
+  const parts=[];let start=0,depth=0;
+  for(let i=0;i<value.length;i++){
+    if(value[i]==='\\'){i++;continue}
+    if(value[i]==='{')depth++;
+    if(value[i]==='}')depth--;
+    if(value[i]===','&&depth===0){parts.push(value.slice(start,i).trim());start=i+1}
+  }
+  return [...parts,value.slice(start).trim()].filter(Boolean);
+}
+function examTargets(list){
+  return list.split(',').map(x=>x.trim()).filter(x=>/^(?:[A-Za-z0-9._-]+\/)*(?:ex_test|chdexam)$/.test(x));
+}
+const examBasename=path=>path.split('/').at(-1);
+function selectedOption(pkg,mode){return examBasename(pkg)==='ex_test'?mode:mode==='loigiai'?'solutions':''}
+export function rewriteExamMode(source,mode){
+  if(!isExamMode(mode)||typeof source!=='string'||!/(?:ex_test|chdexam)/.test(source))return source;
+  const mask=lexical(source);
+  const boundary=markers(mask).beginAt;
+  const preamble=boundary>=0?mask.slice(0,boundary):mask;
+  const edits=[];
+  for(const m of preamble.matchAll(/(?<!\\)\\(usepackage|RequirePackage|PassOptionsToPackage)\b/g)){
+    const isPass=m[1]==='PassOptionsToPackage',from=skipWhite(mask,m.index+m[0].length);
+    const endOpt=argument(mask,from,isPass?'{':'[');
+    if(isPass&&endOpt<0)continue;
+    const beginNames=skipWhite(mask,endOpt<0?from:endOpt),endNames=argument(mask,beginNames,'{');
+    if(endNames<0||endNames>preamble.length)continue;
+    const list=mask.slice(beginNames+1,endNames-1),targets=examTargets(list);
+    if(!targets.length)continue;
+    const hasOpts=endOpt>=0,raw=hasOpts?mask.slice(from+1,endOpt-1):'';
+    const keep=optionParts(raw).filter(x=>!targets.some(k=>(examBasename(k)==='ex_test'?examModeOptions:fallbackModeOptions).has(x)));
+    // A mixed package command retains its shared, non-mode options. Apply
+    // the requested mode to just the exam package before the shared load.
+    const multiple=list.includes(',');
+    if(!multiple){
+      const wanted=selectedOption(targets[0],mode);
+      if(wanted)keep.push(wanted);
+    }else{
+      const prefixes=targets.map(k=>[k,selectedOption(k,mode)]).filter(([,wanted])=>wanted)
+        .map(([k,wanted])=>'\\PassOptionsToPackage{'+wanted+'}{'+k+'}').join('');
+      if(prefixes)edits.push([m.index,m.index,prefixes]);
+    }
+    const breaks=(raw.match(/\r?\n/g)||[]).join('');
+    const open=isPass?'{':'[',close=isPass?'}':']';
+    const options=keep.length||isPass?open+keep.join(',')+breaks+close:breaks;
+    if(hasOpts||options)edits.push([from,hasOpts?endOpt:from,options]);
+  }
+  for(const [from,to,value] of edits.sort((a,b)=>b[0]-a[0]))source=source.slice(0,from)+value+source.slice(to);
+  return source;
+}
+
 function markers(mask) {
   let level=0, docClass=false, beginAt=-1, endAt=-1;
   for(let i=0;i<mask.length;i++){
@@ -117,7 +171,8 @@ function choosePackages(mask, declared, available, mode) {
   const tkzTab = /\\tkzTab(?:Init|Var|Line|Val|Ima|Tan|Slope|VLine|Setup)\b/.test(mask);
   const tkzGeo = /\\tkz(?:DefPoint|DefPoints|DrawSegment|DrawSegments|DrawCircle|DrawPolygon|LabelPoints|MarkAngle|MarkRightAngle|DrawPoint|InterLL)\b/.test(mask);
   const exam = /\\begin\s*\{(?:ex|bt|vd)\}|\\(?:choiceTFt?|choice|True|shortans|loigiai|immini)\b/.test(mask);
-  if(exam && !declared.has('ex_test') && !declared.has('chdexam')) {
+  const explicitExam=[...declared].map(examBasename).some(p=>p==='ex_test'||p==='chdexam');
+  if(exam && !explicitExam) {
     if(available.has('ex_test')) used.add('ex_test');
     else if(available.has('chdexam')) used.add('chdexam');
     else missing.add('ex_test');
@@ -136,7 +191,7 @@ function choosePackages(mask, declared, available, mode) {
   if(/\\(?:toprule|midrule|bottomrule)\b/.test(mask))core.push('booktabs');
   if(/\\multirow\b/.test(mask))core.push('multirow');
   if(/\\(?:textcolor|colorbox|definecolor)\b/.test(mask)&&!tikz)core.push('xcolor');
-  const fontenc=!['fontenc','vietnam','vntex','fontspec','ex_test'].some(p=>used.has(p)||declared.has(p));
+  const fontenc=!['fontenc','vietnam','vntex','fontspec','ex_test'].some(p=>used.has(p)||[...declared].some(name=>examBasename(name)===p));
   return {core:core.filter(p=>!declared.has(p)),used:[...used],missing:[...missing],fontenc};
 }
 function chooseLibraries(mask) {
@@ -228,12 +283,12 @@ export const MAIN3_EXAMPLE=String.raw`\section*{MAIN3: Toán, bảng và hình}
 \end{tikzpicture}
 \end{center}
 `;
-export function prepareLatex(source,{packages,profile="auto",solutions=false,useFourier=false}={}) {
+export function prepareLatex(source,{packages,profile="auto",solutions=false,useFourier=false,examMode="source"}={}) {
   if(typeof source!=='string')throw new TypeError('Mã LaTeX phải là văn bản.');
   const mask=lexical(source);
   const {docClass,beginAt,endAt}=markers(mask);
   const begins=beginAt>=0,ends=endAt>=0;
-  if(docClass||!mask.trim())return mapped(source,'document',[]);
+  if(docClass||!mask.trim())return mapped(rewriteExamMode(source,examMode),'document',[]);
   const end=begins?beginAt:leadingPreamble(mask);
   const bodyAt=begins ? beginAt+mask.slice(beginAt).match(/^\\begin\s*\{document\}/)[0].length : end;
   const substantive=mask.slice(bodyAt).trimStart();
@@ -267,14 +322,16 @@ export function prepareLatex(source,{packages,profile="auto",solutions=false,use
   const explicitLibraries=new Set([...mask.matchAll(/\\usetikzlibrary\s*\{([^}]*)\}/g)].flatMap(m=>m[1].split(',').map(x=>x.trim())));
   const libraries=main3?[...new Set([...main3Tikz,...chooseLibraries(mask)])].filter(p=>!explicitLibraries.has(p))
     :mode!=='body'||core.includes('tikz')||declared.has('tikz')?chooseLibraries(mask):[];
-  if(/\\PassOptionsTo(?:Class|Package)\b/.test(mask.slice(0,end))) {
+  const passCheck=mask.slice(0,end).replace(/\\PassOptionsToPackage\s*\{[^{}]*\}\s*\{\s*(?:ex_test|chdexam)\s*\}/g,'');
+  if(/\\PassOptionsTo(?:Class|Package)\b/.test(passCheck)) {
     const result=mapped(source,'document',[]);
     return {...result, requiresExplicitPreamble:true};
   }
   if(end)chunks.push({start:0,end});
   if(baseLate.length)chunks.push('\\usepackage{'+baseLate.join(',')+'}');
   for(const p of remaining){
-    const opt=main3&&p==='ex_test'?(solutions?'[loigiai]':'[dethi]'):main3&&p==='chdexam'&&solutions?'[solutions]':'';
+    const chosen=selectedOption(p,isExamMode(examMode)?examMode:solutions?'loigiai':'dethi');
+    const opt=(p==='ex_test'||p==='chdexam')&&chosen?'['+chosen+']':'';
     chunks.push('\\usepackage'+opt+'{'+p+'}');
   }
   if(main3){
@@ -290,5 +347,6 @@ export function prepareLatex(source,{packages,profile="auto",solutions=false,use
   if(raw)chunks.push('\\end{tikzpicture}');
   if(raw&&ends)chunks.push({start:drawingEnd,end:source.length});
   if(!ends)chunks.push('\\end{document}');
-  return mapped(source,mode,chunks,[...base,...remaining],missing);
+  const result=mapped(source,mode,chunks,[...base,...remaining],missing);
+  return {...result,source:rewriteExamMode(result.source,examMode)};
 }
