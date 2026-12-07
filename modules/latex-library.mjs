@@ -236,7 +236,7 @@ Ghi lại các kích thước đo được.
 ];
 export const librarySnippets=Object.entries(snippets).map(([id,value])=>[id,...labels[id],value]);
 export const lessons=[
- ['01 · Công thức','Thử gõ ký hiệu. Hai dấu đô la dùng cho công thức nằm trong dòng chữ.',t`Diện tích hình vuông là $S=a^2$.`],
+ ['01 · Công thức','Thử gõ ký hiệu. Đặt một dấu $ ở mỗi đầu để công thức nằm trong dòng chữ.',t`Diện tích hình vuông là $S=a^2$.`],
  ['02 · Chia mục','Dùng section để đặt tiêu đề. Dấu sao giúp tiêu đề không đánh số.',t`\section*{Định lí Pythagore}
 Trong tam giác vuông, ta có
 \[

@@ -82,3 +82,21 @@ html{scroll-padding-top:64px}
  .chd-splitting,.chd-splitting *{cursor:col-resize!important;user-select:none}
  .chd-splitting iframe{pointer-events:none}
 }
+
+/* Math recipe picker: match textbook language, then show only the relevant inputs. */
+.builder-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:9px}
+.builder-title h2{margin:0}
+.builder-selects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.builder-selects label,.builder #buildInputs label{display:grid;gap:4px;min-width:0;font-weight:650}
+.builder-selects input,.builder-selects select,.builder #buildInputs :is(input,textarea,select){width:100%;min-width:0;margin:0}
+.builder #buildInputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 12px;margin:10px 0}
+.builder #buildInputs .builder-wide{grid-column:1/-1}
+.builder #buildInputs textarea{min-height:75px;resize:vertical}
+.builder .builder-help,.builder .builder-note{font-size:13px}
+.builder-label{font-size:12px;font-weight:730}
+.builder #buildError{color:#a52c16;margin:7px 0;font-size:13px}
+.builder #buildError:empty{display:none}
+.builder .code-preview{overflow:auto;min-height:54px}
+.builder-note a{text-underline-offset:3px}
+.learn-examples-title{margin:21px 0 0}
+@media(max-width:640px){.builder-selects,.builder #buildInputs{grid-template-columns:minmax(0,1fr)}}

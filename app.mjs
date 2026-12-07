@@ -1,12 +1,13 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
-import {sampleBody,snippets,lessons,recipeFields,makeRecipe} from './modules/latex-library.mjs?v=0.4.1';
+import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.7.3';
 import {prepareLatex,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.5.1';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.5.1';
 import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
 import {findText,countText} from './modules/editor-find.mjs';
 import {mountWorkspaceSplit} from './modules/workspace-split.mjs';
+import {recipeGroups,recipes,buildMathRecipe} from './modules/math-recipes.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex';
@@ -461,19 +462,60 @@ for(const [title,description,code] of lessons){
   files[main]=code;active=main;sync();edited();location.hash='editor';await compileNow();
  }));learn.append(card);
 }
-let currentRecipe='';
+let currentRecipe='',currentRecipeId;
+const recipeDrafts=new Map();
 function recipeUi(){
  const kind=$('buildKind').value;
- const inputs=recipeFields[kind].map(([label,value])=>{
-  const field=text('label',label), input=document.createElement(kind==='fraction'||kind==='radical'?'input':'textarea');
-  input.value=value;input.maxLength=2000;field.append(input);return {field,input};
+ const item=recipes.get(kind);
+ currentRecipeId=kind;
+ const values=recipeDrafts.get(kind)??[];
+ $('buildHelp').textContent=item?.help??'Thử tìm bằng tên khác hoặc xóa ô tìm kiếm.';
+ const inputs=(item?.fields??[]).map(({label,value,multi,options},i)=>{
+  const wrapper=text('label',label,multi?'builder-wide':undefined);
+  const input=document.createElement(options?'select':multi?'textarea':'input');
+  if(options)input.replaceChildren(...options.map(([v,l])=>new Option(l,v)));
+  else {input.maxLength=2000;input.spellcheck=false;input.autocomplete='off';}
+  if(multi)input.rows=3;
+  input.value=values[i]??value;wrapper.append(input);return {wrapper,input};
  });
- const render=()=>{$('buildCode').textContent=currentRecipe=makeRecipe(kind,inputs.map(x=>x.input.value))};
- $('buildInputs').replaceChildren(...inputs.map(x=>x.field));for(const x of inputs)x.input.oninput=render;render();
+ const render=()=>{
+  const values=inputs.map(x=>x.input.value);
+  if(item)recipeDrafts.set(kind,values);
+  let error='';
+  try{currentRecipe=item?buildMathRecipe(kind,values):''}catch(e){currentRecipe='';error=e.message}
+  $('buildCode').textContent=currentRecipe;
+  $('buildError').textContent=error||(!currentRecipe&&item?'Điền các ô bắt buộc để tạo mã.':'');
+  $('buildInsert').disabled=$('buildCopy').disabled=!currentRecipe;
+ };
+ $('buildInputs').replaceChildren(...inputs.map(x=>x.wrapper));
+ for(const x of inputs)x.input.addEventListener('input',render);
+ $('buildReset').disabled=!item;
+ render();
 }
-$('buildKind').onchange=recipeUi;recipeUi();
-$('buildInsert').onclick=()=>insertBody(currentRecipe);
-$('buildCopy').onclick=async()=>{try{await navigator.clipboard.writeText(currentRecipe);toast('Đã sao chép mã.')}catch{$('buildCode').focus();toast('Hãy bôi đen và sao chép mã trong khung.')}};
+function filterRecipes(){
+ const select=$('buildKind'),old=select.value,q=lookup($('buildSearch').value.trim());
+ const groups=recipeGroups.map(group=>{
+  const el=text('optgroup');el.label=group.label;
+  for(const item of group.items)if(!q||lookup([item.label,item.keywords,item.help,group.label].join(' ')).includes(q))el.append(new Option(item.label,item.id));
+  return el;
+ }).filter(e=>e.childElementCount);
+ const count=groups.reduce((n,e)=>n+e.childElementCount,0);
+ select.replaceChildren(...(count?groups:[new Option('Không tìm thấy nội dung','')]));
+ if([...select.options].some(o=>o.value===old))select.value=old;
+ select.disabled=!count;
+ $('buildCount').textContent=(q?count+'/'+recipes.size:count)+' dạng';
+ if(select.value!==currentRecipeId)recipeUi();
+}
+$('buildKind').onchange=recipeUi;
+$('buildSearch').oninput=filterRecipes;
+$('buildReset').onclick=()=>{recipeDrafts.delete(currentRecipeId);recipeUi()};
+filterRecipes();
+$('buildInsert').onclick=()=>{
+ if(!currentRecipe)return;
+ const packages=currentRecipe.startsWith('\\[')?['amsmath',...(/\\(?:mathbb|varnothing)\b/.test(currentRecipe)?['amssymb']:[])]:[];
+ insertBody(currentRecipe,{packages});
+};
+$('buildCopy').onclick=async()=>{if(!currentRecipe)return;try{await navigator.clipboard.writeText(currentRecipe);toast('Đã sao chép mã.')}catch{$('buildCode').focus();toast('Hãy bôi đen và sao chép mã trong khung.')}};
 mountSidebar();mountWorkspaceSplit($('editorWorkspace'),$('workspaceSplitter'));syncProfile();sync();route();window.addEventListener('hashchange',route);
 const startingRevision=revision;
 const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g,l])=>{
@@ -482,4 +524,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.2').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.3').catch(()=>{});
