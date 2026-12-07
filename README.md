@@ -7,6 +7,8 @@ Xưởng LaTeX & TikZ tiếng Việt, chạy trong trình duyệt. [Mở ChdTex]
 - **AI → LaTeX:** tạo mã từ văn bản, ảnh, PDF hoặc Word .docx, dùng khóa cá nhân của Google Gemini, OpenRouter hoặc DeepSeek. Duyệt kết quả, mở thành tệp mới hoặc tải .tex.
 - **Lưu & xuất:** dữ liệu dự án và gói riêng ở trình duyệt. Tải ZIP/JSON để giữ bản sao. Bản ZIP dành cho TeX trên máy có hướng dẫn; ChdTex không tự cài hay chạy chương trình bên ngoài.
 
+Trên màn hình rộng, kéo thanh giữa **Mã nguồn** và **Bản in PDF** để đổi độ rộng; nhấp đúp để chia đều. Có thể chọn thanh bằng Tab, dùng ←/→ để chỉnh hoặc Enter để chia đều. ChdTex nhớ tỉ lệ trên trình duyệt.
+
 Bấm nút **Menu công cụ** để thu/mở cột trái. Trên điện thoại, chọn mục hoặc bấm vùng tối để đóng menu.
 
 ## Gói LaTeX

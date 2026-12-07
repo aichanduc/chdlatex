@@ -65,3 +65,20 @@ main{margin-left:var(--nav-width);transition:margin-left .22s ease}
 .find-panel small{color:var(--muted)}
 #templates{scroll-margin-top:62px}
 html{scroll-padding-top:64px}
+
+/* Split workspace: desktop has a real pointer and keyboard resize target. */
+.workspace-divider{display:none}
+@media(min-width:771px){
+ .workspace{--pane-min:260px;--source-weight:50fr;--pdf-weight:50fr;grid-template-columns:minmax(min(var(--pane-min),42%),var(--source-weight)) 16px minmax(min(var(--pane-min),42%),var(--pdf-weight));gap:0}
+ .workspace-divider{display:flex;align-items:center;justify-content:center;position:relative;touch-action:none;cursor:col-resize;border-radius:7px;isolation:isolate}
+ .workspace-divider::before{content:"";position:absolute;inset:0 7px;background:#c7d5e1;border-radius:4px}
+ .workspace-divider span{width:10px;height:38px;z-index:1;border:1px solid #a9bdcc;border-radius:8px;background:radial-gradient(circle,#4a667b 1px,transparent 1.5px) center/5px 6px repeat-y,#f4f8fb}
+ .workspace-divider:hover,.workspace-divider:focus-visible,.chd-splitting .workspace-divider{background:#e0f2eb}
+ .workspace-divider:hover::before,.workspace-divider:focus-visible::before,.chd-splitting .workspace-divider::before{background:var(--green)}
+ .workspace-divider:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+ .workspace .preview .bar{flex-wrap:wrap;gap:5px 10px}
+ .workspace .preview .bar>div{display:flex;flex-wrap:wrap;gap:3px}
+ .workspace .viewer .paper{min-width:0}
+ .chd-splitting,.chd-splitting *{cursor:col-resize!important;user-select:none}
+ .chd-splitting iframe{pointer-events:none}
+}

@@ -6,6 +6,7 @@ import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.5.1';
 import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
 import {findText,countText} from './modules/editor-find.mjs';
+import {mountWorkspaceSplit} from './modules/workspace-split.mjs';
 const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder();
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex';
@@ -473,7 +474,7 @@ function recipeUi(){
 $('buildKind').onchange=recipeUi;recipeUi();
 $('buildInsert').onclick=()=>insertBody(currentRecipe);
 $('buildCopy').onclick=async()=>{try{await navigator.clipboard.writeText(currentRecipe);toast('Đã sao chép mã.')}catch{$('buildCode').focus();toast('Hãy bôi đen và sao chép mã trong khung.')}};
-mountSidebar();syncProfile();sync();route();window.addEventListener('hashchange',route);
+mountSidebar();mountWorkspaceSplit($('editorWorkspace'),$('workspaceSplitter'));syncProfile();sync();route();window.addEventListener('hashchange',route);
 const startingRevision=revision;
 const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g,l])=>{
  if(g&&!Object.keys(pack).length)pack=Object.assign(Object.create(null),g);
@@ -481,4 +482,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.1').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.2').catch(()=>{});
