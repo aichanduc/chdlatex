@@ -9,6 +9,34 @@ const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder()
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex';
 let files=Object.assign(Object.create(null),{[fileLabel]:sampleBody}), main=fileLabel, active=main, pdfUrl='',pdfTitle='',saving,timer,compiling,abortController,revision=0,savedRevision=0,pdfRevision=-1,syncResult=null,errorLine=0,errorPath=null;
+const liveCompile=$('liveCompile'), liveKey='chdtex-live-compile-v1', liveDelay=650;
+let liveTimer, livePending=null, attemptedRevision=-1, autoRunning=false, composing=false;
+try{liveCompile.checked=localStorage.getItem(liveKey)!=='off'}catch{}
+function canLive(){
+ return liveCompile.checked&&!$('editor').hidden&&!document.hidden&&!composing&&!!files[main]?.trim()&&attemptedRevision!==revision;
+}
+function clearLive(){clearTimeout(liveTimer);livePending=null}
+function scheduleLive(){
+ clearLive();
+ if(canLive())liveTimer=setTimeout(()=>{livePending=revision;runLive()},liveDelay);
+}
+function runLive(){if(!compiling&&livePending===revision&&canLive())void compileNow('auto')}
+function markEditedStatus(){
+ if(pdfUrl&&!compiling)setStatus(canLive()?'Bản xem trước sẽ tự cập nhật sau khi ngừng gõ.':'Bản PDF đang xem chưa có thay đổi mới. Hãy biên dịch lại.');
+}
+liveCompile.onchange=()=>{
+ try{localStorage.setItem(liveKey,liveCompile.checked?'on':'off')}catch{}
+ if(liveCompile.checked){
+  if((!compiling||abortController?.signal.aborted)&&pdfRevision!==revision)attemptedRevision=-1;
+  scheduleLive();markEditedStatus();
+ }else{
+  clearLive();
+  if(autoRunning)abortController?.abort();
+  markEditedStatus();
+ }
+};
+source.addEventListener('compositionstart',()=>{composing=true;clearLive()});
+source.addEventListener('compositionend',()=>{composing=false;scheduleLive()});
 const setStatus=(message,kind='')=>{$('status').textContent=message;$('status').dataset.kind=kind};
 function toast(m){$('toast').textContent=m;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,3900)}
 function flush(){
@@ -17,7 +45,7 @@ function flush(){
  return store('project',{files,main}).then(()=>{savedRevision=Math.max(savedRevision,r);if(r===revision)$('saveState').textContent='Đã lưu trên thiết bị';}).catch(()=>{$('saveState').textContent='Chưa lưu · hãy sao lưu JSON'});
 }
 function persist(){clearTimeout(saving);$('saveState').textContent='Đang lưu…';saving=setTimeout(flush,250)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();clearLive()}else scheduleLive()});
 window.addEventListener('beforeunload',e=>{if(revision!==savedRevision){e.preventDefault();e.returnValue='';flush()}});
 function markPdf(){
  const stale=pdfRevision!==revision;
@@ -25,7 +53,7 @@ function markPdf(){
  $('openPdf').disabled=$('downloadPdf').disabled=!pdfUrl||stale;
  $('syncOpen').disabled=$('syncLine').disabled=!syncResult?.syncTeX||stale;
 }
-function edited(){revision++;updateSourceMode();$('jumpError').hidden=true;markPdf();if(pdfUrl)setStatus('Bản PDF đang xem không chứa các thay đổi mới. Hãy biên dịch lại.');persist()}
+function edited(){revision++;updateSourceMode();$('jumpError').hidden=true;markPdf();markEditedStatus();persist();scheduleLive()}
 function download(data,name,mime='text/plain;charset=utf-8'){const blob=data instanceof Blob?data:new Blob([data],{type:mime});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 
@@ -69,6 +97,7 @@ function route(){
   onDownload:code=>download(code,'chdtex-ban-nhap-ai.tex')
  })).catch(e=>{aiLoading=null;$('aiTools').replaceChildren(text('p','Chưa mở được AI → LaTeX. '+e.message,'panel pad'));});
  if(id==='figures')loadFigureTab();
+ if(id==='editor')scheduleLive();else clearLive();
 
 }
 const figureRoutes={
@@ -200,21 +229,27 @@ $('wrap').onclick=async()=>{await standardReady;if(!files[main].trim()){toast('H
 function pdf(data,filename,rev){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));pdfTitle=filename.replace(/\.tex$/i,'.pdf');const fr=document.createElement('iframe');fr.src=pdfUrl;fr.title='Bản in PDF';$('viewer').replaceChildren(fr);pdfRevision=rev;markPdf()}
 $('openPdf').onclick=()=>{if(pdfUrl&&pdfRevision===revision)window.open(pdfUrl,'_blank','noopener')};
 $('downloadPdf').onclick=()=>{if(!pdfUrl||pdfRevision!==revision)return;const a=document.createElement('a');a.href=pdfUrl;a.download=pdfTitle;a.click()};
-async function compileNow(){
+async function compileNow(mode='manual'){
+ const auto=mode==='auto';
  await Promise.all([ready,standardReady]);
- if(compiling){abortController?.abort();return}
+ if(auto){
+  if(compiling||livePending!==revision||!canLive())return;
+ }else if(compiling){clearLive();abortController?.abort();return}
+ clearLive();
  const s=files[main];if(!s||!s.trim()){setStatus('Tệp chính chưa có nội dung.','error');return}
  const prepared=prepareCurrent(), packages=currentPackages();
- compiling=true;abortController=new AbortController();const signal=abortController.signal,rev=revision,entry=main,fs={...files,[main]:prepared.source};
+ compiling=true;autoRunning=auto;attemptedRevision=revision;abortController=new AbortController();const signal=abortController.signal,rev=revision,entry=main,fs={...files,[main]:prepared.source};
  $('compile').textContent='■ Dừng biên dịch';$('log').textContent='';$('jumpError').hidden=true;errorLine=0;errorPath=null;$('logbox').open=false;setStatus('Đang khởi tạo bộ TeX… lần đầu có thể chậm hơn.');
  try{
   const {compile}=await import('./modules/engine.mjs?v=0.5.1');
   if(signal.aborted)throw new DOMException('Đã dừng','AbortError');
-  const result=await compile(fs,entry,{engine:$('engine').value,packageFiles:packages,onStatus:m=>{if(!signal.aborted)setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
+  const result=await compile(fs,entry,{engine:$('engine').value,packageFiles:packages,onStatus:m=>{if(!signal.aborted&&(!auto||rev===revision))setStatus(typeof m==='string'?m:'Đang chạy bộ TeX…')},signal});
+  if(signal.aborted)throw new DOMException('Đã dừng','AbortError');
+  if(auto&&rev!==revision)return;
   syncResult={pdf:result.pdf,syncTeX:result.syncTeX,paths:Object.keys(fs),mapLine:(path,line)=>path===entry?prepared.toOriginalLine(line):line};pdf(result.pdf,entry,rev);$('log').textContent=result.log||'Biên dịch thành công.';
   const quickFormat=prepared.loadedPackages?.includes('chdexam')?' Một số lệnh câu hỏi dùng định dạng ChdTex tối giản; nạp ex_test để dùng định dạng gốc.':'';
-  setStatus(rev===revision?(prepared.mode==='document'?'Biên dịch thành công. PDF sẵn sàng để xem hoặc tải.':'Đã tạo PDF với phần khai báo tự động. Mã đang soạn không thay đổi.'+quickFormat):'Đã biên dịch bản trước khi chỉnh sửa. Bấm biên dịch lại để cập nhật.','success');
- }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{$('log').textContent=[e.message,e.log].filter(Boolean).join('\n\n');if(rev===revision){
+  setStatus(rev===revision?(prepared.mode==='document'?'Biên dịch thành công. PDF sẵn sàng để xem hoặc tải.':'Đã tạo PDF với phần khai báo tự động. Mã đang soạn không thay đổi.'+quickFormat):(canLive()?'Đã biên dịch bản trước khi chỉnh sửa. Bản xem trước sẽ tự cập nhật.':'Đã biên dịch bản trước khi chỉnh sửa. Bấm biên dịch lại để cập nhật.'),'success');
+ }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{if(auto&&rev!==revision)return;$('log').textContent=[e.message,e.log].filter(Boolean).join('\n\n');if(rev===revision){
  const log=e.log||'';
  const misses=prepared.missingPackages||[];
  const diag=log.match(/(?:^|\n)(?:\.\/)?([^\n:]+\.tex):(\d+):/i);
@@ -223,10 +258,16 @@ async function compileNow(){
  if(path===entry&&line)line=prepared.toOriginalLine(line);
  if(typeof files[path]==='string'&&line>0&&line<=files[path].split('\n').length){errorLine=line;errorPath=path;$('jumpError').hidden=false;}
  if(misses.length)$('log').textContent+='\n\nGói có thể cần: '+misses.join(', ')+'. Mở Gói LaTeX để thêm tệp.';
- }$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
- finally{compiling=false;abortController=null;$('compile').textContent='▶ Biên dịch PDF'}
+ }if(!auto)$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
+ finally{
+  compiling=false;autoRunning=false;abortController=null;$('compile').textContent='▶ Biên dịch PDF';
+  if(auto&&rev!==revision&&!signal.aborted){
+   if(pdfUrl)markEditedStatus();else setStatus(canLive()?'Đang chờ biên dịch nội dung mới…':'Chưa có bản PDF cho nội dung hiện tại.');
+  }
+  runLive();
+ }
 }
-$('compile').onclick=compileNow;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!$('editor').hidden){e.preventDefault();if(!compiling)compileNow()}});
+$('compile').onclick=()=>void compileNow();document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!$('editor').hidden){e.preventDefault();if(!compiling)compileNow()}});
 const box=(title)=>{let el=text('article','','panel pad starter-card');el.append(text('h2',title));return el};
 const btn=(s,cb)=>{const n=text('button',s);n.onclick=cb;return n};
 $('backup').onclick=()=>download(backup(files,main),'chdtex-du-an.json','application/json');
@@ -263,7 +304,7 @@ $('goDesktop').onclick=async()=>{try{await standardReady;const {exportDesktopPro
 
 const dataSize=x=>typeof x==='string'?enc.encode(x).length:x.byteLength;
 const byteName=x=>x>1048576?(x/1048576).toFixed(1)+' MB':Math.max(1,Math.ceil(x/1024))+' KB';
-function packChanged(){const clean=revision===savedRevision;revision++;if(clean)savedRevision=revision;else persist();markPdf();if(pdfUrl)setStatus('Gói đã thay đổi. Hãy biên dịch lại PDF.')}
+function packChanged(){const clean=revision===savedRevision;revision++;if(clean)savedRevision=revision;else persist();markPdf();markEditedStatus();scheduleLive()}
 function renderPacks(){
  const area=$('packList');const names=Object.keys(pack).sort((a,b)=>a.localeCompare(b,'vi'));
  area.replaceChildren(text('h2',names.length?names.length+' tệp đã lưu':'Chưa có gói cá nhân'));
@@ -367,4 +408,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.6.1').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.6.2').catch(()=>{});

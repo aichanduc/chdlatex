@@ -4,6 +4,8 @@ const {default:p}=await import(process.env.CHDTEX_PUPPETEER||'puppeteer-core');
 const base=process.env.CHDTEX_URL||'http://127.0.0.1:8764/';
 const b=await p.launch({executablePath:process.env.CHROMIUM_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 const page=await b.newPage(), errors=[],posts=[];
+// This suite exercises the existing manual workflow.
+await page.evaluateOnNewDocument(()=>localStorage.setItem('chdtex-live-compile-v1','off'));
 await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
 page.on('pageerror',e=>errors.push(e.message));
 page.on('request',r=>{if(r.method()!=='GET'&&r.method()!=='HEAD')posts.push({url:r.url(),method:r.method()})});
