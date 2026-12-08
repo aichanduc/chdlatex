@@ -181,3 +181,24 @@ test('inferred package and mode in both profiles, with independent demo fallback
   assert.match(prepareLatex(src,{profile,examMode:'loigiai',packages:['chdexam.sty']}).source,/\\usepackage\[solutions\]\{chdexam\}/);
  }
 });
+
+test('auto adds adjustbox for snippets, never for comments or twice',()=>{
+ const src=t`% optional hint: \usepackage{adjustbox}
+\begin{tikzpicture}
+\node{\adjustbox{max width=\linewidth}{\begin{tabular}{c}1\end{tabular}}};
+\end{tikzpicture}`;
+ const result=prepareLatex(src);
+ assert.ok(result.loadedPackages.includes('adjustbox'));
+ assert.equal(result.toOriginalLine(result.toEffectiveLine(3)),3);
+ assert.ok(!prepareLatex(t`% \adjustbox{noop}{noop}
+ Text only`).loadedPackages.includes('adjustbox'));
+ assert.ok(prepareLatex(t`\begin{adjustbox}{center}A\end{adjustbox}`).loadedPackages.includes('adjustbox'));
+ assert.ok(prepareLatex(t`\adjustimage{width=1cm}{a.png}`).loadedPackages.includes('adjustbox'));
+ for(const profile of ['auto','main3']){
+  const explicit=t`\usepackage[export]{adjustbox}
+ `+src;
+  const prepared=prepareLatex(explicit,{profile});
+  assert.match(prepared.source,/^\\usepackage\[export\]\{adjustbox\}$/m);
+  assert.ok(!prepared.loadedPackages.includes('adjustbox'));
+ }
+});

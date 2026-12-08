@@ -1,7 +1,7 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
 import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.7.3';
-import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.7.4';
+import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.7.5';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.5.1';
 import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
@@ -538,4 +538,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.4').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.5').catch(()=>{});

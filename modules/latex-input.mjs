@@ -190,6 +190,9 @@ function choosePackages(mask, declared, available, mode) {
   else if(/\\(?:includegraphics|graphicspath)\b/.test(mask))core.push('graphicx');
   if(/\\(?:toprule|midrule|bottomrule)\b/.test(mask))core.push('booktabs');
   if(/\\multirow\b/.test(mask))core.push('multirow');
+  // Snippets from exam projects may wrap a tabular inside a TikZ node.
+  // Infer from actual commands rather than trusting package hints in comments.
+  if(/\\(?:adjustbox|adjustimage)\b|\\begin\s*\{adjustbox\}/.test(mask))core.push('adjustbox');
   if(/\\(?:textcolor|colorbox|definecolor)\b/.test(mask)&&!tikz)core.push('xcolor');
   const fontenc=!['fontenc','vietnam','vntex','fontspec','ex_test'].some(p=>used.has(p)||[...declared].some(name=>examBasename(name)===p));
   return {core:core.filter(p=>!declared.has(p)),used:[...used],missing:[...missing],fontenc};
