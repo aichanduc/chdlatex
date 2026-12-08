@@ -1,3 +1,4 @@
+import {looksLikeMarkdown,proseToTex} from './paste-tex.mjs?v=0.7.7';
 // Shape standalone snippets into compile-time LaTeX without changing the editor.
 // This is a small lexical helper, not macro expansion or a TeX parser.
 const htmlNewlines = source => source.split('\n').length;
@@ -290,7 +291,14 @@ export const MAIN3_EXAMPLE=String.raw`\section*{MAIN3: Toán, bảng và hình}
 export function prepareLatex(source,{packages,profile="auto",solutions=false,useFourier=false,examMode="source"}={}) {
   if(typeof source!=='string')throw new TypeError('Mã LaTeX phải là văn bản.');
   const mask=lexical(source);
-  const {docClass,beginAt,endAt}=markers(mask);
+  const initial=markers(mask);
+  if(!initial.docClass&&initial.beginAt<0&&initial.endAt<0&&source.trim()&&
+     (profile==='prose'||(profile==='auto'&&looksLikeMarkdown(source)))){
+    const normalized=proseToTex(source);
+    const compiled=prepareLatex(normalized,{packages,profile:'latex',solutions,useFourier,examMode});
+    return {...compiled,mode:'prose'};
+  }
+  const {docClass,beginAt,endAt}=initial;
   const begins=beginAt>=0,ends=endAt>=0;
   if(docClass||!mask.trim())return mapped(rewriteExamMode(source,examMode),'document',[]);
   const end=begins?beginAt:leadingPreamble(mask);

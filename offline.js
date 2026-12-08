@@ -1,11 +1,11 @@
 // Offline shell + same-origin engine artifacts already used. No file, key,
 // document export, AI requests or browser-storage project data is cached.
-const shell='chdtex-shell-v076', runtime='chdtex-runtime-v031';
+const shell='chdtex-shell-v077', runtime='chdtex-runtime-v031';
 const scope=new URL(self.registration.scope);
 const base=scope.pathname;
 const staticPaths=[
  './','./index.html','./app.mjs','./style.css','./mark.svg','./manifest.webmanifest','./icon-192.png','./icon-512.png',
- './packages/tkz-linknodes.sty','./modules/sidebar.mjs','./modules/workspace-split.mjs','./modules/main-templates.mjs','./modules/math-recipes.mjs','./modules/editor-find.mjs','./modules/project.mjs','./modules/samples.mjs','./modules/shelf.mjs','./modules/latex-library.mjs','./modules/latex-input.mjs',
+ './packages/tkz-linknodes.sty','./modules/sidebar.mjs','./modules/workspace-split.mjs','./modules/main-templates.mjs','./modules/math-recipes.mjs','./modules/editor-find.mjs','./modules/project.mjs','./modules/samples.mjs','./modules/shelf.mjs','./modules/latex-library.mjs','./modules/latex-input.mjs','./modules/paste-tex.mjs',
  './modules/ai-studio.mjs','./modules/ai-providers.mjs','./modules/ai-documents.mjs',
  './modules/graph-studio.mjs','./modules/graph-studio.css','./modules/math-visuals.mjs',
  ...['chuyen-de','so-tay','phieu-lop','hinh-hoc','thong-ke','bia'].map(id=>'./template-previews/'+id+'.webp'),
