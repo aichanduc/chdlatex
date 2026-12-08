@@ -47,6 +47,28 @@ try{
  await p.select('#latexProfile','prose');
  await enter('Văn bản thường: 100% & mã x_y.');
  assert.match(await compile('plain'),/100% & mã x_y/);
+ const worked=String.raw`## Đạo hàm
+**Lời giải.**
+\[
+\begin{aligned}
+f'(x)&=2x\\
+f'(2)&=4
+\end{aligned}
+\]
+$$
+u=73
+$$
+Kết luận.`;
+ for(const profile of ['auto','prose']){
+  await p.select('#latexProfile',profile);
+  await enter(worked);
+  const result=await compile('display-'+profile);
+  assert.match(result,/Lời giải/);
+  assert.match(result,/2x/);
+  assert.match(result,/u\s*=\s*73/);
+  assert.doesNotMatch(result,/\*\*|begin|aligned|\$\$/);
+  assert.equal(await get(),worked);
+ }
  await p.select('#latexProfile','auto');
  await enter(String.raw`\begin{tikzpicture}\draw (0,0)--(1,0) node {TikZ};\end{tikzpicture}`);
  assert.match(await compile('tikz'),/TikZ/);

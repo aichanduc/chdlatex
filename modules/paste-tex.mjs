@@ -33,10 +33,29 @@ function inline(s,{strong=true}={}){
  return out+escapeText(s.slice(last));
 }
 
+// Recognize only closed display blocks with delimiters on their own lines.
+// Preserve math bytes inside the block and the line map for SyncTeX/errors.
+function displayBlocks(lines){
+ const spans=new Map();
+ let start=-1, close='';
+ for(let i=0;i<lines.length;i++){
+  const token=spaces(lines[i]).trim();
+  if(start>=0&&token===close){
+   if(i>start+1)spans.set(start,i);
+   start=-1;close='';
+  }else if(token===t`\[`||token==='$$'){
+   start=i;close=token==='$$'?'$$':t`\]`;
+  }
+ }
+ return spans;
+}
+
 export function looksLikeMarkdown(source){
  let signal=false, extra=false;
- for(const line of source.split('\n')){
-  const clean=spaces(line);
+ const lines=source.split('\n'),spans=displayBlocks(lines);
+ for(let i=0;i<lines.length;i++){
+  if(spans.has(i)){i=spans.get(i);continue}
+  const clean=spaces(lines[i]);
   // Recognize visible formatting only outside a math/code span. Do not
   // reinterpret TeX content just because it contains an asterisk or number.
   const raw=clean.replace(inlineTokens,(m)=>m==='**'?m:' ');
@@ -48,14 +67,22 @@ export function looksLikeMarkdown(source){
 }
 
 export function proseToTex(source){
- const lines=source.split('\n').map(spaces);
+ const lines=source.split('\n'),spans=displayBlocks(lines);
  const out=[];
  let list=null;
  const close=()=>{
   if(list){out[out.length-1]+=t` \end{`+list+'}';list=null}
  };
- for(const line of lines){
-  const item=listRE.exec(line);
+ for(let i=0;i<lines.length;i++){
+  if(spans.has(i)){
+   close();
+   const end=spans.get(i);
+   out.push(t`\[`);
+   for(let j=i+1;j<end;j++)out.push(lines[j]);
+   out.push(t`\]`);
+   i=end;continue;
+  }
+  const line=spaces(lines[i]),item=listRE.exec(line);
   if(item){
    const env=item[1]?'enumerate':'itemize';
    let prefix='';

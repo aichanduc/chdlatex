@@ -1,4 +1,4 @@
-import {looksLikeMarkdown,proseToTex} from './paste-tex.mjs?v=0.7.7';
+import {looksLikeMarkdown,proseToTex} from './paste-tex.mjs?v=0.7.8';
 // Shape standalone snippets into compile-time LaTeX without changing the editor.
 // This is a small lexical helper, not macro expansion or a TeX parser.
 const htmlNewlines = source => source.split('\n').length;

@@ -37,3 +37,29 @@ test('does not guess Markdown when actual TeX is entered, and manual modes work'
  assert.ok(r.source.includes(t`A\&B, 85\%, file\_a, $x$; cost \$10 and \$20.`));
  assert.equal(prepareLatex(t`\begin{document}**literal**\end{document}`,{profile:'prose'}).mode,'body');
 });
+
+test('both Markdown profiles preserve complete multiline math and source lines',()=>{
+ for(const delim of [[t`\[`,t`\]`],['$$','$$']]){
+  const equation=[t`\begin{aligned}`,t`f'(x)&=2x\\`,t`f'(2)&=4`,t`\end{aligned}`];
+  const s=['## Đạo hàm','**Lời giải.**',delim[0],...equation,delim[1],'Kết luận.'].join('\n');
+  for(const profile of ['auto','prose']){
+   const r=prepareLatex(s,{profile});
+   assert.equal(r.mode,'prose');
+   assert.ok(r.source.includes(t`\textbf{Lời giải.}`));
+   assert.ok(r.source.includes([t`\[`,...equation,t`\]`].join('\n')));
+   for(let n=1;n<=9;n++)assert.equal(r.toOriginalLine(r.toEffectiveLine(n)),n);
+  }
+ }
+});
+
+test('native TeX, explicit unmatched markers and plain percentages are unchanged',()=>{
+ const math=[t`\[`,t`\frac{1}{2}`,t`\]`].join('\n');
+ assert.equal(prepareLatex(math).mode,'body');
+ assert.ok(prepareLatex(math).source.includes(math));
+ const raw=t`\documentclass{article}
+\begin{document}`+'\n## Example\n'+math+'\n'+t`\end{document}`;
+ assert.equal(prepareLatex(raw).source,raw);
+ const r=prepareLatex('## Ghi chú\n'+t`\[`+'\n85%',{profile:'prose'});
+ assert.ok(r.source.includes(t`\textbackslash{}[`));
+ assert.ok(r.source.includes(t`85\%`));
+});
