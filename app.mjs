@@ -1,10 +1,10 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
 import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.7.3';
-import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.7.5';
+import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.7.6';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
-import {chdExam} from './modules/samples.mjs?v=0.5.1';
-import {packageDependencies,mergePackageFiles} from './modules/packs.mjs';
+import {chdExam} from './modules/samples.mjs?v=0.7.6';
+import {packageDependencies,mergePackageFiles,withCommonStylePaths} from './modules/packs.mjs?v=0.7.6';
 import {findText,countText} from './modules/editor-find.mjs';
 import {mountWorkspaceSplit} from './modules/workspace-split.mjs';
 import {recipeGroups,recipes,buildMathRecipe} from './modules/math-recipes.mjs';
@@ -61,7 +61,13 @@ function download(data,name,mime='text/plain;charset=utf-8'){const blob=data ins
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 
 let pack=Object.create(null),shelf=[],chosenCode='', aiLoading;
-const builtins={'chdexam.sty':chdExam,'slashbox.sty':String.raw`\NeedsTeXFormat{LaTeX2e}
+const tabCompat=String.raw`\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{tkz-tab-vn}[2026/12/08 ChdTex compatibility shim using tkz-tab]
+\PackageWarningNoLine{tkz-tab-vn}{ChdTex uses standard tkz-tab, not the original tkz-tab-vn}
+\RequirePackage{tkz-tab}
+\endinput
+`;
+const builtins={'tkz-tab-vn.sty':tabCompat,'chdexam.sty':chdExam,'slashbox.sty':String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{slashbox}[2026/12/05 ChdTex compatibility shim using diagbox]
 \RequirePackage{diagbox}
 \endinput
@@ -71,8 +77,9 @@ const standardReady=fetch(new URL('./packages/tkz-linknodes.sty',import.meta.url
  const sty=await response.text();if(!sty.includes('\\ProvidesPackage{tkz-linknodes}'))throw Error('Gói tkz-linknodes không hợp lệ');
  builtins['tkz-linknodes.sty']=sty;
 }).catch(()=>{ });
-function currentPackages(){return {...builtins,...pack}}
-function prepareCurrent(){return prepareLatex(files[main],{packages:mergePackageFiles(files,currentPackages(),main),profile:$('latexProfile').value,examMode:$('examMode').value,useFourier:$('main3Font').checked})}
+function currentPackages(){return withCommonStylePaths(files,builtins,pack,main)}
+function inferPackageNames(packages){return Object.entries(packages).filter(([,v])=>v!==tabCompat).map(([k])=>k)}
+function prepareCurrent(){return prepareLatex(files[main],{packages:inferPackageNames(mergePackageFiles(files,currentPackages(),main)),profile:$('latexProfile').value,examMode:$('examMode').value,useFourier:$('main3Font').checked})}
 function compileFiles(prepared){
  const mode=$('examMode').value;
  const fs={...files,[main]:prepared.source};
@@ -128,7 +135,7 @@ function downloadFigure(code,filename='chdtex-hinh.tex',packages=[]){
  const needed=knownPackages(Array.isArray(packages)?packages:packages?.packages);
  const prefix=needed.length?'\\usepackage{'+needed.join(',')+'}\n':'';
  const safeName=typeof filename==='string'&&/^[a-z0-9._-]+\.tex$/i.test(filename)?filename:'chdtex-hinh.tex';
- download(prepareLatex(prefix+code,{packages:currentPackages()}).source,safeName);
+ download(prepareLatex(prefix+code,{packages:inferPackageNames(currentPackages())}).source,safeName);
 }
 function loadFigureTab(){
  const id=figureTab,[get,fn,mount]=figureRoutes[id];
@@ -325,7 +332,7 @@ async function compileNow(mode='manual'){
   const examInfo=/Package:\s*ex_test\b/.test(logText)
    ? ' Gói: ex_test'+($('examMode').value==='source'?' (theo mã nguồn).':' · ['+$('examMode').value+'].')
    : /Package:\s*chdexam\b/.test(logText)||prepared.loadedPackages?.includes('chdexam')
-   ? ' Đang dùng mẫu tối giản, không phải ex_test. Thêm ex_test.sty trong Gói LaTeX để dùng định dạng gốc.' : '';
+   ? ' Đang dùng bộ tương thích ChdTex, không phải ex_test. Thêm ex_test.sty nếu cần định dạng gốc.' : '';
   setStatus(rev===revision?(prepared.mode==='document'?'Biên dịch thành công. PDF sẵn sàng để xem hoặc tải.'+examInfo:'Đã tạo PDF với phần khai báo tự động. Mã đang soạn không thay đổi.'+examInfo):(canLive()?'Đã biên dịch bản trước khi chỉnh sửa. Bản xem trước sẽ tự cập nhật.':'Đã biên dịch bản trước khi chỉnh sửa. Bấm biên dịch lại để cập nhật.'),'success');
  }catch(e){if(e.name==='AbortError')setStatus('Đã dừng lần biên dịch này.');else{if(auto&&rev!==revision)return;$('log').textContent=[e.message,e.log].filter(Boolean).join('\n\n');if(rev===revision){
  const log=e.log||'';
@@ -336,7 +343,9 @@ async function compileNow(mode='manual'){
  if(path===entry&&line)line=prepared.toOriginalLine(line);
  if(typeof files[path]==='string'&&line>0&&line<=files[path].split('\n').length){errorLine=line;errorPath=path;$('jumpError').hidden=false;}
  if(misses.length)$('log').textContent+='\n\nGói có thể cần: '+misses.join(', ')+'. Mở Gói LaTeX để thêm tệp.';
- }if(!auto)$('logbox').open=true;setStatus('Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
+ }const missingEx=/File [`'](?:[^\r\n'`]*\/)?ex_test\.sty['`] not found/i.test(e.log||'');
+ if(!auto||missingEx)$('logbox').open=true;
+ setStatus(missingEx?'Tài liệu gọi gói ex_test gốc nhưng chưa có tệp này. Thêm ex_test.sty trong Gói LaTeX.':'Chưa tạo được PDF. Xem nhật ký biên dịch để biết lỗi.','error')}}
  finally{
   compiling=false;autoRunning=false;abortController=null;$('compile').textContent='▶ Biên dịch PDF';
   if(auto&&rev!==revision&&!signal.aborted){
@@ -377,7 +386,7 @@ async function showSync(useLine){if(!syncResult?.syncTeX||pdfRevision!==revision
 }
 $('syncOpen').onclick=()=>showSync(false).catch(e=>toast(e.message));$('syncLine').onclick=()=>showSync(true).catch(e=>toast(e.message));
 $('desktopExport').onclick=()=>$('desktopDialog').showModal();
-$('goDesktop').onclick=async()=>{try{await standardReady;const {exportDesktopProject}=await import('./modules/desktop.mjs');const r=exportDesktopProject(compileFiles(prepareCurrent()),main,{engine:$('desktopEngine').value,packageFiles:$('desktopPack').checked?currentPackages():builtins});
+$('goDesktop').onclick=async()=>{try{await standardReady;const {exportDesktopProject}=await import('./modules/desktop.mjs');const r=exportDesktopProject(compileFiles(prepareCurrent()),main,{engine:$('desktopEngine').value,packageFiles:$('desktopPack').checked?currentPackages():withCommonStylePaths({},builtins,{},main)});
  download(r.bytes,r.filename);$('desktopDialog').close();}catch(e){toast(e.message)}};
 
 const dataSize=x=>typeof x==='string'?enc.encode(x).length:x.byteLength;
@@ -538,4 +547,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.5').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.6').catch(()=>{});

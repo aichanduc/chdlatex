@@ -186,6 +186,7 @@ function choosePackages(mask, declared, available, mode) {
   if(/\\(?:AddNode|LinkNodes)\b|\\begin\s*\{(?:NodesList|NodesListEnv)\}/.test(mask))availableOrDeclared('tkz-linknodes',used,declared,available,missing);
   if(/\\diagbox\b/.test(mask)&&!declared.has('diagbox'))used.add('diagbox');
   const core = ['amsmath','amssymb'];
+  if(/\\mathscr\b/.test(mask))core.push('mathrsfs');
   if(tikz||graph||tkzTab||tkzGeo)core.push('tikz');
   else if(/\\(?:includegraphics|graphicspath)\b/.test(mask))core.push('graphicx');
   if(/\\(?:toprule|midrule|bottomrule)\b/.test(mask))core.push('booktabs');

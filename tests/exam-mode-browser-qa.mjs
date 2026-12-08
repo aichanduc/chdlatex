@@ -34,7 +34,7 @@ Chọn kết quả của $2+3$.
    assert.match(log,/Package:\s*ex_test\b/);
    assert.match(status[1],/Gói: ex_test/);
    if(mode!=='source')assert.ok(status[1].includes('['+mode+']'));
-  }else assert.match(status[1],/mẫu tối giản/);
+  }else assert.match(status[1],/bộ tương thích ChdTex/);
   const pdf=await page.evaluate(async()=>Array.from(new Uint8Array(await(await fetch(document.querySelector('#viewer iframe').src)).arrayBuffer())));
   const name=join(dir,'check-'+(++run)+'.pdf');
   await writeFile(name,Uint8Array.from(pdf));

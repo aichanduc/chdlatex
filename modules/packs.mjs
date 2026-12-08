@@ -55,3 +55,21 @@ export function usesVntex(source) {
     packageDependencies(visible).includes('vietnam') ||
     packageDependencies(visible).includes('vntex');
 }
+
+// Older mains use sty/<name> while the library often stores a bare filename.
+// Materialize both names for known styles, preserving exact project paths.
+export function withCommonStylePaths(project, bundled, personal, main){
+  const prefix=main.slice(0,main.lastIndexOf('/')+1);
+  const packs={...bundled,...personal};
+  for(const name of ['ex_test','tkz-linknodes','tkz-tab-vn','slashbox']){
+    const bare=name+'.sty', nested='sty/'+bare;
+    const options=[project[prefix+bare],project[prefix+nested],personal[bare],personal[nested],bundled[bare]];
+    const value=options.find(x=>x!==undefined);
+    if(value===undefined)continue;
+    packs[bare]=personal[bare]??personal[nested]??value;
+    packs[nested]=personal[nested]??personal[bare]??value;
+    if(project[prefix+nested]!==undefined)packs[bare]=project[prefix+nested];
+    if(project[prefix+bare]!==undefined)packs[nested]=project[prefix+bare];
+  }
+  return packs;
+}

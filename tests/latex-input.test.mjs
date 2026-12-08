@@ -202,3 +202,10 @@ test('auto adds adjustbox for snippets, never for comments or twice',()=>{
   assert.ok(!prepared.loadedPackages.includes('adjustbox'));
  }
 });
+
+test('auto supplies mathrsfs for script letters in solutions',()=>{
+ const s=t`\begin{ex}Question\loigiai{Let $\mathscr{P}$ be a parabola.}\end{ex}`;
+ assert.ok(prepareLatex(s).loadedPackages.includes('mathrsfs'));
+ assert.ok(!prepareLatex(t`% \mathscr{P}
+ Text`).loadedPackages.includes('mathrsfs'));
+});
