@@ -32,5 +32,18 @@ export const chdExam=t`\NeedsTeXFormat{LaTeX2e}
   \textbf{Đáp án: }#2\else\textit{Trả lời: }\rule{2cm}{.4pt}\fi\par}
 \providecommand\loigiai[1]{\ifchdsolutions\par\noindent\textbf{Lời giải. }#1\par\fi}
 \NewDocumentCommand{\immini}{O{}mm}{\par\noindent\begin{minipage}{.55\linewidth}#2\end{minipage}\hfill\begin{minipage}{.4\linewidth}#3\end{minipage}\par}
+% Basic local preview for structured Word import, independent of ex_test.
+\newcounter{chdchild}
+\providecommand\sochc[1]{\setcounter{chdchild}{0}\par\smallskip}
+\newenvironment{chc}{\stepcounter{chdchild}\par\smallskip
+  \noindent\textbf{Câu \theex.\arabic{chdchild}. }\ignorespaces}{\par}
+\providecommand\match{\par\textbf{Cột A}\begin{enumerate}\chdMatchNext}
+\def\chdMatchNext{\@ifnextchar\bgroup{\chdMatchItem}{\end{enumerate}}}
+\def\chdMatchItem#1{\item #1\chdMatchNext}
+\providecommand\with{\par\textbf{Cột B}\begin{enumerate}
+  \renewcommand{\labelenumi}{\Alph{enumi}.}\chdWithNext}
+\def\chdWithNext{\@ifnextchar[{\chdWithMap}{\@ifnextchar\bgroup{\chdWithItem}{\end{enumerate}}}}
+\def\chdWithMap[#1]#2{\item #2\ifchdsolutions\space (ghép với #1)\fi\chdWithNext}
+\def\chdWithItem#1{\item #1\chdWithNext}
 \endinput
 `;

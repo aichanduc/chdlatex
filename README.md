@@ -17,6 +17,12 @@ Trong **Soạn LaTeX**, dán văn bản có tiêu đề, danh sách, chữ đậ
 
 Trang chỉ tạo mã LaTeX và preamble cho lần biên dịch, không ghi đè nội dung đã dán. Dùng **Chuyển thành LaTeX** nếu muốn lưu mã đầy đủ. Các khối công thức nhiều dòng `\[...\]`, `$$...$$` và khối code `math` / `latex` / `tex` chứa một công thức có thể hiển thị trực tiếp. Khối code thường và tài liệu LaTeX hoàn chỉnh nằm trong hàng rào code được in như mã, không chạy. Đây là bộ xử lý Markdown cơ bản, không hỗ trợ HTML, bảng Markdown hay danh sách lồng nhau.
 
+## Đề Word → LaTeX
+
+Chọn tệp .docx (tới 16 MB) trong **Đề Word → LaTeX**. Gõ số câu bằng tay theo mẫu `Câu 1.`; dùng `[MC]`, `[TF]`, `[SA]`, `[TL]`, `[MATCH]` nếu cần. Công cụ xử lý cục bộ, giữ thứ tự và đọc các dấu gạch chân/đỏ trên nhãn đáp án, dấu `*`, dòng `Đáp án:`, và các bảng đáp án rõ cấu trúc. Không xác định đúng sai bằng cách giải đề. Xem bảng cảnh báo trước khi xuất.
+
+Câu chùm nhận số con `Câu 6.1.` hoặc cặp thẻ nhóm. Với `[MATCH]`, dùng `Cột A:` đánh số, `Cột B:` đánh chữ, và khóa `1-B, 2-A`. Công thức Word Equation được chuyển sang mã; ảnh PNG/JPEG được giữ trong ZIP. Không OCR, không tự dựng TikZ và không hỗ trợ MathType dạng đối tượng cũ. Tệp .tex chứa thân đề; dùng với main ex_test để giữ định dạng trên máy, hoặc xem nhanh bằng bộ tương thích ChdTex. Tệp đang soạn không bị ghi đè.
+
 ## Gói LaTeX
 Bộ máy TeX Live/pdfLaTeX có các gói chuẩn như TikZ, PGFPlots, amsmath, tkz-euclide, tkz-tab, diagbox và font VnTeX. Bản `tkz-linknodes` của Alain Matthes lấy nguyên từ [CTAN](https://ctan.org/pkg/tkz-linknodes); [toàn bộ ZIP gốc](https://aichanduc.github.io/chdlatex/packages/ctan-tkz-linknodes.zip) có mã và thông báo LPPL. [PGFPlots](https://ctan.org/pkg/pgfplots) có [mã nguồn và giấy phép tại dự án gốc](https://github.com/pgf-tikz/pgfplots). [Diagbox](https://ctan.org/pkg/diagbox) hỗ trợ lệnh `\slashbox` và `\backslashbox`; ChdTex có một tệp nối nhỏ cho tài liệu cũ gọi `\usepackage{slashbox}`, không phải bản slashbox gốc.
 

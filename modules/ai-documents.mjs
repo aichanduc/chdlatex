@@ -83,7 +83,7 @@ async function inflate(bytes,size,signal){
   }finally{signal?.removeEventListener('abort',stop);r.releaseLock();}
 }
 // Only the fixed main XML part is ever inflated. No relationship parts, macros, images or embedded links are opened.
-export async function readDOCXMainXML(bytes,{signal}={}){
+async function readDOCXPart(bytes,entryName,limit,{signal}={}){
   check(signal);
   if(!(bytes instanceof Uint8Array))bytes=new Uint8Array(bytes);
   if(bytes.length<22||bytes.length>AI_DOC_LIMITS.docx)throw invalid('DOCX quá lớn hoặc không hợp lệ.');
@@ -96,7 +96,7 @@ export async function readDOCXMainXML(bytes,{signal}={}){
   if(e<0||u(e+4)||u(e+6)||u(e+8)!==u(e+10))throw invalid('DOCX không có thư mục ZIP hợp lệ.');
   let cur=l(e+16), count=u(e+10),found=null;
   if(count>1500||cur+l(e+12)!==e)throw invalid('DOCX sử dụng bố cục ZIP không hỗ trợ.');
-  const central=cur, entryName='word/document.xml';
+  const central=cur;
   for(let i=0;i<count;i++){
     if(cur+46>e||l(cur)!==0x02014b50)throw invalid('Mục ZIP của DOCX bị lỗi.');
     const nameLength=u(cur+28), next=cur+46+nameLength+u(cur+30)+u(cur+32);
@@ -107,9 +107,9 @@ export async function readDOCXMainXML(bytes,{signal}={}){
     }
     cur=next;
   }
-  if(cur!==e||!found)throw invalid('Không tìm thấy word/document.xml trong DOCX.');
+  if(cur!==e||!found)throw invalid('Không tìm thấy '+entryName+' trong DOCX.');
   const {flags,mode,hash,comp,size,at,disk}=found;
-  if(flags&0x2041||disk||![0,8].includes(mode)||size<1||size>AI_DOC_LIMITS.docxXML||
+  if(flags&0x2041||disk||![0,8].includes(mode)||size<1||size>limit||
      comp<1||at+30>central||l(at)!==0x04034b50||u(at+8)!==mode||u(at+6)!==flags)
     throw invalid('DOCX được mã hóa, có XML quá lớn hoặc cấu trúc không hỗ trợ.');
   const nameLen=u(at+26), extra=u(at+28), offset=at+30+nameLen+extra;
@@ -118,6 +118,17 @@ export async function readDOCXMainXML(bytes,{signal}={}){
   const entry=bytes.subarray(offset,offset+comp), data=mode===8?await inflate(entry,size,signal):entry;
   check(signal);
   if(data.length!==size||crc(data)!==hash)throw invalid('DOCX bị lỗi kiểm tra tính toàn vẹn.');
+  return data;
+}
+export async function readDOCXMainXML(bytes,options){
+  return safeDOCXXML(await readDOCXPart(bytes,'word/document.xml',AI_DOC_LIMITS.docxXML,options));
+}
+export async function readDOCXExamAsset(bytes,part,options){
+  if(part==='word/_rels/document.xml.rels')return safeDOCXXML(await readDOCXPart(bytes,part,512*1024,options));
+  if(!/^word\/media\/[A-Za-z0-9._-]+\.(?:png|jpe?g)$/i.test(part))throw invalid('Loại ảnh Word không được hỗ trợ.');
+  return readDOCXPart(bytes,part,4*1024*1024,options);
+}
+function safeDOCXXML(data){
   const xml=decodePlain(data);
   if(/<!\s*(?:DOCTYPE|ENTITY)\b/iu.test(xml))throw invalid('DOCX có khai báo XML bên ngoài không được phép.');
   return xml;
@@ -133,9 +144,13 @@ function mathChar(el,n,fallback){
   // Fence and operator in this presentation-only fallback are from a narrow safe list.
   return typeof value==='string'&&/^[()\[\]{}|∣‖√∑∏∫∮∬∭⋂⋃^˙¯~→↔]$/u.test(value)?value:fallback;
 }
-const glyphs={'−':'-','×':'\\times ','÷':'\\div ','≤':'\\le ','≥':'\\ge ','≠':'\\ne ','±':'\\pm ','∞':'\\infty ','∑':'\\sum ','∏':'\\prod ','∫':'\\int ','√':'\\sqrt{}','∈':'\\in ','→':'\\to ','π':'\\pi ','α':'\\alpha ','β':'\\beta ','γ':'\\gamma ','θ':'\\theta ','λ':'\\lambda ','μ':'\\mu ','Δ':'\\Delta '};
-function mathLeaf(s){return s.replace(/[\\{}_%#&$−×÷≤≥≠±∞∑∏∫√∈→παβγθλμΔ]/gu,c=>glyphs[c]??(c==='\\'?'\\backslash{}':'\\'+c));}
-function equation(el,diagnostic,level=0){
+const glyphs={'·':'\\cdot ','∉':'\\notin ','∅':'\\varnothing ','∪':'\\cup ','∩':'\\cap ','⊂':'\\subset ','∥':'\\parallel ','⊥':'\\perp ','°':'^{\\circ}','−':'-','×':'\\times ','÷':'\\div ','≤':'\\le ','≥':'\\ge ','≠':'\\ne ','±':'\\pm ','∞':'\\infty ','∑':'\\sum ','∏':'\\prod ','∫':'\\int ','√':'\\sqrt{}','∈':'\\in ','→':'\\to ','π':'\\pi ','α':'\\alpha ','β':'\\beta ','γ':'\\gamma ','θ':'\\theta ','λ':'\\lambda ','μ':'\\mu ','Δ':'\\Delta '};
+const combiningMath={'\u0304':'overline','\u0305':'overline','\u0302':'hat','\u0307':'dot','\u0308':'ddot','\u0303':'tilde','\u20d7':'vec'};
+function mathLeaf(s){
+ return s.replace(/[A-Za-z][\u0304\u0305\u0302\u0307\u0308\u0303\u20d7]|[\\{}_%#&$−×÷≤≥≠±∞∑∏∫√∈∉∅∪∩⊂∥⊥·°→παβγθλμΔ]/gu,
+  c=>c.length===2?'\\'+combiningMath[c[1]]+'{'+c[0]+'}':glyphs[c]??(c==='\\'?'\\backslash{}':'\\'+c));
+}
+export function equation(el,diagnostic,level=0){
   if(!el)return '';
   if(level>90)throw invalid('Công thức trong DOCX lồng quá sâu.');
   if(!MATHS.has(el.namespaceURI)&&!WORDS.has(el.namespaceURI))return '';

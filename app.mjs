@@ -1,9 +1,9 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
 import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.7.3';
-import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.7.9';
+import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.8.0';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
-import {chdExam} from './modules/samples.mjs?v=0.7.6';
+import {chdExam} from './modules/samples.mjs?v=0.8.0';
 import {packageDependencies,mergePackageFiles,withCommonStylePaths} from './modules/packs.mjs?v=0.7.6';
 import {findText,countText} from './modules/editor-find.mjs';
 import {mountWorkspaceSplit} from './modules/workspace-split.mjs';
@@ -60,7 +60,7 @@ function edited(){revision++;if(!$('findPanel').hidden)updateFind();updateSource
 function download(data,name,mime='text/plain;charset=utf-8'){const blob=data instanceof Blob?data:new Blob([data],{type:mime});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
 function count(){const n=source.value.split('\n').length;$('editCount').textContent=n+' dòng'}
 
-let pack=Object.create(null),shelf=[],chosenCode='', aiLoading;
+let pack=Object.create(null),shelf=[],chosenCode='', aiLoading,wordExamLoading;
 const tabCompat=String.raw`\NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{tkz-tab-vn}[2026/12/08 ChdTex compatibility shim using tkz-tab]
 \PackageWarningNoLine{tkz-tab-vn}{ChdTex uses standard tkz-tab, not the original tkz-tab-vn}
@@ -108,7 +108,7 @@ function sync(){
  $('remove').disabled=active===main;count();updateSourceMode();if(!$('findPanel').hidden)updateFind();
 }
 function route(){
- let id=location.hash.slice(1);if(id==='studio')id='figures';if(!['editor','figures','tools','templates','packages','learn','ai'].includes(id))id='editor';
+ let id=location.hash.slice(1);if(id==='studio')id='figures';if(!['editor','figures','tools','templates','packages','learn','ai','word-exam'].includes(id))id='editor';
  document.querySelectorAll('.page').forEach(n=>n.hidden=n.id!==id);
  document.querySelectorAll('[data-page]').forEach(n=>{if(n.dataset.page===id){n.setAttribute('aria-current','page');$('breadcrumb').textContent=n.textContent.replace(n.querySelector('i').textContent,'').trim()}else n.removeAttribute('aria-current')});
  if(id==='packages')renderPacks();if(id==='templates')renderShelf();
@@ -116,6 +116,12 @@ function route(){
   onOpen:openAIFile,
   onDownload:code=>download(code,'chdtex-ban-nhap-ai.tex')
  })).catch(e=>{aiLoading=null;$('aiTools').replaceChildren(text('p','Chưa mở được AI → LaTeX. '+e.message,'panel pad'));});
+ if(id==='word-exam'&&!wordExamLoading)wordExamLoading=import('./modules/word-exam-ui.mjs?v=0.8.0').then(({mountWordExam})=>mountWordExam($('word-exam'),{
+  onOpen:openWordExam,
+  onTex:code=>download(code,'de-tu-word.tex'),
+  onTemplate:parts=>download(zip(parts),'ChdTex-mau-de-Word.docx'),
+  onZip:(code,assets)=>download(zip({'de-tu-word.tex':code,...assets}),'de-tu-word.zip')
+ })).catch(e=>{wordExamLoading=null;$('wordExamStatus').textContent='Không mở được công cụ: '+e.message;});
  if(id==='figures')loadFigureTab();
  if(id==='editor')scheduleLive();else clearLive();
 
@@ -169,6 +175,18 @@ async function openNewTex(code,filename){
  files[newName]=code;main=active=newName;sync();edited();location.hash='editor';
  requestAnimationFrame(()=>source.focus());
  return newName;
+}
+async function openWordExam(code,assets){
+ await ready;
+ const add=Object.entries(assets);
+ const total=Object.values(files).reduce((n,v)=>n+dataSize(v),0)+dataSize(code)+add.reduce((n,[,v])=>n+dataSize(v),0);
+ if(Object.keys(files).length+add.length+1>120||total>LIMIT)throw Error('Dự án đã gần mức giới hạn. Hãy tải .tex hoặc ZIP đề và ảnh.');
+ let base='de-tu-word',i=2;
+ while(Object.keys(files).some(k=>k.startsWith(base+'/')))base='de-tu-word-'+i++;
+ for(const [k,v] of add)files[base+'/'+k]=v;
+ main=active=base+'/de-tu-word.tex';files[main]=code;
+ $('latexProfile').value='auto';syncProfile();sync();edited();location.hash='editor';
+ toast('Đã mở đề Word thành tệp mới. Tệp đang soạn trước đó vẫn còn.');
 }
 async function openAIFile(code){
  const newName=await openNewTex(code,'ai-ban-nhap.tex');
@@ -549,4 +567,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.7.9').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.0').catch(()=>{});
