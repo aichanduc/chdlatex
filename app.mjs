@@ -1,7 +1,7 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
 import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.7.3';
-import {prepareLatex,rewriteExamMode,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.8.0';
+import {prepareLatex,rewriteExamMode,upgradeDemoExam,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.8.1';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.8.0';
 import {packageDependencies,mergePackageFiles,withCommonStylePaths} from './modules/packs.mjs?v=0.7.6';
@@ -79,7 +79,7 @@ const standardReady=fetch(new URL('./packages/tkz-linknodes.sty',import.meta.url
 }).catch(()=>{ });
 function currentPackages(){return withCommonStylePaths(files,builtins,pack,main)}
 function inferPackageNames(packages){return Object.entries(packages).filter(([,v])=>v!==tabCompat).map(([k])=>k)}
-function prepareCurrent(){return prepareLatex(files[main],{packages:inferPackageNames(mergePackageFiles(files,currentPackages(),main)),profile:$('latexProfile').value,examMode:$('examMode').value,useFourier:$('main3Font').checked})}
+function prepareCurrent(requireOriginalExam=false){return prepareLatex(files[main],{requireOriginalExam,packages:inferPackageNames(mergePackageFiles(files,currentPackages(),main)),profile:$('latexProfile').value,examMode:$('examMode').value,useFourier:$('main3Font').checked})}
 function compileFiles(prepared){
  const mode=$('examMode').value;
  const fs={...files,[main]:prepared.source};
@@ -100,6 +100,7 @@ function updateSourceMode(){
  $('sourceMode').textContent=mode?(modeLabels[mode]||'Đoạn TeX')+(mode==='document'?'':$('latexProfile').value==='main3'?' · Dùng preamble MAIN3':' · Tự thêm phần khai báo'):'Dán LaTeX, TikZ hoặc Markdown để thử';
  $('wrap').disabled=!mode||mode==='document';
  $('wrap').textContent=mode==='prose'?'Chuyển thành LaTeX':'Hiện mã đầy đủ';
+ $('upgradeExam').hidden=mode!=='document'||!upgradeDemoExam(content);
 }
 function sync(){
  const fill=(el,names,choice)=>{el.replaceChildren(...names.map(x=>new Option(x,x)));el.value=choice};
@@ -322,10 +323,17 @@ $('pick').onchange=async e=>{
 };
 $('saveTex').onclick=()=>download(files[active],active);
 document.querySelectorAll('[data-snip]').forEach(b=>b.onclick=()=>insertBody(snippets[b.dataset.snip],{tikz:b.dataset.snip==='tikz'}));
-$('wrap').onclick=async()=>{await standardReady;if(!files[main].trim()){toast('Hãy viết hoặc dán mã trước.');return}const prepared=prepareCurrent();
+const examRequired='Mã LaTeX đầy đủ dùng ex_test thật, không dùng gói xem thử. Nếu chưa có, hãy thêm ex_test.sty trong Gói LaTeX hoặc cài trên máy biên dịch.';
+$('wrap').onclick=async()=>{await standardReady;if(!files[main].trim()){toast('Hãy viết hoặc dán mã trước.');return}const prepared=prepareCurrent(true);
  if(prepared.mode==='document'){toast('Tệp chính đã có cấu trúc tài liệu đầy đủ.');return}
+ if(prepared.missingPackages?.includes('ex_test')&&!confirm(examRequired+' Tiếp tục tạo mã?'))return;
  if(prepared.mode==='prose'&&!confirm('Đổi đoạn đang soạn thành mã LaTeX đầy đủ? Chỉ xem PDF thì không cần đổi.'))return;
  files[main]=prepared.source;active=main;sync();edited();toast('Đã thêm cấu trúc tài liệu vào mã nguồn.');
+};
+$('upgradeExam').onclick=()=>{
+ const changed=upgradeDemoExam(files[main]);if(!changed)return;
+ if(!confirm('Đổi khai báo chdexam của tệp chính sang ex_test? '+examRequired))return;
+ files[main]=changed;active=main;sync();edited();toast('Đã đổi khai báo sang ex_test.');
 };
 function pdf(data,filename,rev){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(new Blob([data],{type:'application/pdf'}));pdfTitle=filename.replace(/\.tex$/i,'.pdf');const fr=document.createElement('iframe');fr.src=pdfUrl;fr.title='Bản in PDF';$('viewer').replaceChildren(fr);pdfRevision=rev;markPdf()}
 $('openPdf').onclick=()=>{if(pdfUrl&&pdfRevision===revision)window.open(pdfUrl,'_blank','noopener')};
@@ -406,7 +414,7 @@ async function showSync(useLine){if(!syncResult?.syncTeX||pdfRevision!==revision
 }
 $('syncOpen').onclick=()=>showSync(false).catch(e=>toast(e.message));$('syncLine').onclick=()=>showSync(true).catch(e=>toast(e.message));
 $('desktopExport').onclick=()=>$('desktopDialog').showModal();
-$('goDesktop').onclick=async()=>{try{await standardReady;const {exportDesktopProject}=await import('./modules/desktop.mjs');const r=exportDesktopProject(compileFiles(prepareCurrent()),main,{engine:$('desktopEngine').value,packageFiles:$('desktopPack').checked?currentPackages():withCommonStylePaths({},builtins,{},main)});
+$('goDesktop').onclick=async()=>{try{await standardReady;const {exportDesktopProject}=await import('./modules/desktop.mjs');const prepared=prepareCurrent(true);if(prepared.missingPackages?.includes('ex_test')&&!confirm(examRequired+' Tiếp tục tải ZIP?'))return;const r=exportDesktopProject(compileFiles(prepared),main,{engine:$('desktopEngine').value,packageFiles:$('desktopPack').checked?currentPackages():withCommonStylePaths({},builtins,{},main)});
  download(r.bytes,r.filename);$('desktopDialog').close();}catch(e){toast(e.message)}};
 
 const dataSize=x=>typeof x==='string'?enc.encode(x).length:x.byteLength;
@@ -567,4 +575,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.0').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.1').catch(()=>{});

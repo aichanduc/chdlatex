@@ -94,6 +94,22 @@ export function rewriteExamMode(source,mode){
   return source;
 }
 
+// Upgrade the exact standalone declaration we previously generated, never
+// rewrite intentional mixed/custom package declarations or commented examples.
+export function upgradeDemoExam(source){
+ const mask=lexical(source),boundary=markers(mask).beginAt;
+ const preamble=boundary>=0?mask.slice(0,boundary):mask;
+ const active=readPackageDeclarations(preamble);
+ if([...active].some(n=>examBasename(n)==='ex_test'))return null;
+ const hits=[...preamble.matchAll(/(?<!\\)\\(usepackage|RequirePackage)[ \t]*(?:\[([^\]\r\n]*)\][ \t]*)?\{[ \t]*chdexam[ \t]*\}/g)];
+ if(hits.length!==1||/\\PassOptionsToPackage\s*\{[^{}]*\}\s*\{[^{}]*\bchdexam\b/.test(preamble))return null;
+ const [m]=hits,opts=optionParts(m[2]||'');
+ if(opts.some(x=>!fallbackModeOptions.has(x)))return null;
+ const mode=opts.some(x=>x==='solutions'||x==='loigiai')?'loigiai':'dethi';
+ const insert='\\'+m[1]+'['+mode+']{ex_test}';
+ return source.slice(0,m.index)+insert+source.slice(m.index+m[0].length);
+}
+
 function markers(mask) {
   let level=0, docClass=false, beginAt=-1, endAt=-1;
   for(let i=0;i<mask.length;i++){
@@ -163,7 +179,7 @@ function availableOrDeclared(name,used,declared,installed,missing){
   if(installed.has(name))used.add(name);
   else missing.add(name);
 }
-function choosePackages(mask, declared, available, mode) {
+function choosePackages(mask, declared, available, mode, requireOriginalExam) {
   const used = new Set();
   const missing = new Set();
   const tikz = mode==='tikz-commands'||mode==='tikzpicture'||
@@ -174,7 +190,10 @@ function choosePackages(mask, declared, available, mode) {
   const exam = /\\begin\s*\{(?:ex|bt|vd)\}|\\(?:choiceTFt?|choice|True|shortans|loigiai|immini)\b/.test(mask);
   const explicitExam=[...declared].map(examBasename).some(p=>p==='ex_test'||p==='chdexam');
   if(exam && !explicitExam) {
-    if(available.has('ex_test')) used.add('ex_test');
+    if(available.has('ex_test')||requireOriginalExam){
+      used.add('ex_test');
+      if(!available.has('ex_test'))missing.add('ex_test');
+    }
     else if(available.has('chdexam')) used.add('chdexam');
     else missing.add('ex_test');
   }
@@ -288,7 +307,7 @@ export const MAIN3_EXAMPLE=String.raw`\section*{MAIN3: Toán, bảng và hình}
 \end{tikzpicture}
 \end{center}
 `;
-export function prepareLatex(source,{packages,profile="auto",solutions=false,useFourier=false,examMode="source"}={}) {
+export function prepareLatex(source,{packages,profile="auto",solutions=false,useFourier=false,examMode="source",requireOriginalExam=false}={}) {
   if(typeof source!=='string')throw new TypeError('Mã LaTeX phải là văn bản.');
   const mask=lexical(source);
   const initial=markers(mask);
@@ -296,7 +315,7 @@ export function prepareLatex(source,{packages,profile="auto",solutions=false,use
   const proseMarkers=wantsProse&&/(?:`{3}|~{3})/.test(source)?markers(lexical(maskFencedCode(source))):initial;
   if(wantsProse&&!proseMarkers.docClass&&proseMarkers.beginAt<0&&proseMarkers.endAt<0&&source.trim()){
     const normalized=proseToTex(source);
-    const compiled=prepareLatex(normalized,{packages,profile:'latex',solutions,useFourier,examMode});
+    const compiled=prepareLatex(normalized,{packages,profile:'latex',solutions,useFourier,examMode,requireOriginalExam});
     return {...compiled,mode:'prose'};
   }
   const {docClass,beginAt,endAt}=initial;
@@ -313,7 +332,7 @@ export function prepareLatex(source,{packages,profile="auto",solutions=false,use
   const mode=raw?'tikz-commands':existingPicture?'tikzpicture':'body';
   const declared=readPackageDeclarations(mask);
   const installed=packageNames(packages);
-  const {core,used,missing,fontenc}=choosePackages(mask,declared,installed,mode);
+  const {core,used,missing,fontenc}=choosePackages(mask,declared,installed,mode,requireOriginalExam);
   const main3=profile==='main3';
   const chunks=[main3?'\\documentclass[12pt,a4paper,oneside]{book}':'\\documentclass[11pt,a4paper]{article}'];
   if(main3)chunks.push('\\setcounter{secnumdepth}{3}','\\setcounter{tocdepth}{1}');

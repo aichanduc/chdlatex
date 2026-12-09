@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepareLatex,rewriteExamMode} from '../modules/latex-input.mjs';
+import {prepareLatex,rewriteExamMode,upgradeDemoExam} from '../modules/latex-input.mjs';
 const t=String.raw;
 
 test('standalone LaTeX is not modified at all',()=>{
@@ -208,4 +208,33 @@ test('auto supplies mathrsfs for script letters in solutions',()=>{
  assert.ok(prepareLatex(s).loadedPackages.includes('mathrsfs'));
  assert.ok(!prepareLatex(t`% \mathscr{P}
  Text`).loadedPackages.includes('mathrsfs'));
+});
+
+test('portable wrappers require ex_test even when the preview uses chdexam',()=>{
+ const src=t`\begin{ex}Ví dụ.\choice{1}{\True 2}{3}{4}\loigiai{Giải.}\end{ex}`;
+ const preview=prepareLatex(src,{packages:['chdexam.sty'],examMode:'loigiai'});
+ assert.ok(preview.source.includes(t`\usepackage[solutions]{chdexam}`));
+ for(const profile of ['auto','main3'])for(const examMode of ['dethi','loigiai']){
+  const r=prepareLatex(src,{profile,examMode,packages:['chdexam.sty'],requireOriginalExam:true});
+  assert.ok(r.source.includes('\\usepackage['+examMode+']{ex_test}'));
+  assert.deepEqual(r.missingPackages,['ex_test']);
+  assert.doesNotMatch(r.source,/chdexam/);
+ }
+ const real=prepareLatex(src,{packages:['ex_test.sty','chdexam.sty'],requireOriginalExam:true});
+ assert.ok(real.source.includes(t`\usepackage[dethi]{ex_test}`));
+ assert.deepEqual(real.missingPackages,[]);
+});
+
+test('old generated declarations can be upgraded without changing exam body or comments',()=>{
+ const src=t`\documentclass{article}
+% \usepackage{chdexam}
+\usepackage[solutions]{chdexam}
+\begin{document}
+\begin{ex}Test.\end{ex}
+\end{document}`;
+ assert.equal(upgradeDemoExam(src),src.replace(t`\usepackage[solutions]{chdexam}`,t`\usepackage[loigiai]{ex_test}`));
+ assert.equal(upgradeDemoExam(t`\usepackage{chdexam}`),t`\usepackage[dethi]{ex_test}`);
+ assert.equal(upgradeDemoExam(t`\usepackage{amsmath,chdexam}`),null);
+ assert.equal(upgradeDemoExam(t`\usepackage[foo]{chdexam}`),null);
+ assert.equal(upgradeDemoExam(t`\usepackage{ex_test}\usepackage{chdexam}`),null);
 });

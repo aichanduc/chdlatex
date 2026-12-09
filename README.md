@@ -28,6 +28,8 @@ Bộ máy TeX Live/pdfLaTeX có các gói chuẩn như TikZ, PGFPlots, amsmath, 
 
 Các gói dùng chung không cần tải lên: `tkz-linknodes` bản CTAN, tệp nối tên `slashbox` sang `diagbox`, và tệp nối tên `tkz-tab-vn` sang `tkz-tab` cho cú pháp chuẩn. Các tệp nối không thay thế toàn bộ hành vi của gói gốc. `chdexam` là bộ tương thích tự viết cho đoạn đề cơ bản (trắc nghiệm, đúng/sai, trả lời ngắn và lời giải), không phải `ex_test`. Tài liệu gọi đích danh `ex_test` vẫn cần đúng gói. Bản gốc `ex_test.sty`, `tkz-tab-vn.sty` và `slashbox.sty` chưa xác minh được quyền đăng lại. Người dùng có thể thêm bản của mình ở **Gói LaTeX → Thêm .sty / .cls / ZIP**. Tệp dự án ưu tiên hơn gói cá nhân; gói cá nhân ưu tiên hơn gói có sẵn.
 
+**Hiện mã đầy đủ** và ZIP biên dịch trên máy dùng `ex_test` cho đoạn đề được nhận diện, kể cả khi gói chưa được cài. ChdTex cảnh báo trước khi tạo mã cần gói gốc. PDF xem thử từ đoạn rời vẫn có thể dùng bộ tương thích; nó không bị ghi vào tệp xuất. Với tệp cũ có khai báo đơn `chdexam`, bấm **Dùng ex_test thật** để đổi sau khi xác nhận.
+
 ## Chạy và kiểm thử
 ```sh
 npm test
