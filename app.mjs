@@ -117,7 +117,7 @@ function route(){
   onOpen:openAIFile,
   onDownload:code=>download(code,'chdtex-ban-nhap-ai.tex')
  })).catch(e=>{aiLoading=null;$('aiTools').replaceChildren(text('p','Chưa mở được AI → LaTeX. '+e.message,'panel pad'));});
- if(id==='word-exam'&&!wordExamLoading)wordExamLoading=import('./modules/word-exam-ui.mjs?v=0.8.0').then(({mountWordExam})=>mountWordExam($('word-exam'),{
+ if(id==='word-exam'&&!wordExamLoading)wordExamLoading=import('./modules/word-exam-ui.mjs?v=0.8.2').then(({mountWordExam})=>mountWordExam($('word-exam'),{
   onOpen:openWordExam,
   onTex:code=>download(code,'de-tu-word.tex'),
   onTemplate:parts=>download(zip(parts),'ChdTex-mau-de-Word.docx'),
@@ -575,4 +575,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.1').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.2').catch(()=>{});

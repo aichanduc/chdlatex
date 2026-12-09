@@ -1,4 +1,4 @@
-import {readWordExam} from './word-exam.mjs?v=0.8.0';
+import {readWordExam} from './word-exam.mjs?v=0.8.2';
 const names={MC:'4 lựa chọn',TF:'Đúng/sai',SA:'Đáp số',TL:'Tự luận',GROUP:'Câu chùm',MATCH:'Ghép nối'};
 export function mountWordExam(root,{onOpen,onTex,onZip,onTemplate}){
  const $=q=>root.querySelector(q), file=$('#wordExamPick'), area=$('#wordExamCode'), result=$('#wordExamResult'), status=$('#wordExamStatus'), warnings=$('#wordExamWarnings'), open=$('#wordExamOpen');

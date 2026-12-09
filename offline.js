@@ -1,6 +1,6 @@
 // Offline shell + same-origin engine artifacts already used. No file, key,
 // document export, AI requests or browser-storage project data is cached.
-const shell='chdtex-shell-v081', runtime='chdtex-runtime-v031';
+const shell='chdtex-shell-v082', runtime='chdtex-runtime-v031';
 const scope=new URL(self.registration.scope);
 const base=scope.pathname;
 const staticPaths=[

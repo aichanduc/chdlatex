@@ -35,3 +35,37 @@ test('unkeyed true/false items are not turned into four false answers',()=>{
  const explicit=convertWordExam([...q,p('Đáp án: SSSS')]);
  assert.match(explicit.tex,/\\choiceTF/);assert.doesNotMatch(explicit.tex,/\\True/);
 });
+
+test('conflicting tables do not mark a false key and a part-less key cannot cross duplicate numbers',()=>{
+ const table=v=>({table:[['Câu','1'].map(x=>[[{text:x}]]),['Đáp án',v].map(x=>[[{text:x}]])]});
+ const q=[p('Câu 1. [MC] Chọn.'),p('A. Một'),p('B. Hai'),p('C. Ba'),p('D. Bốn')];
+ const section=p('PHẦN I. Trắc nghiệm');
+ const conflict=convertWordExam([section,...q,p('BẢNG ĐÁP ÁN PHẦN I'),table('A'),table('B')]);
+ assert.doesNotMatch(conflict.tex,/\\True/);
+ assert.match(conflict.warnings.join('\n'),/Phần I.*Câu 1.*mâu thuẫn: A \/ B/);
+ const same=convertWordExam([section,...q,p('BẢNG ĐÁP ÁN PHẦN I'),table('A'),table('A')]);
+ assert.match(same.tex,/\\True Một/);
+ const ambiguous=convertWordExam([section,...q,p('PHẦN IV. Khác'),...q,p('BẢNG ĐÁP ÁN'),table('A')]);
+ assert.doesNotMatch(ambiguous.tex,/\\True/);
+ assert.equal(ambiguous.warnings.filter(w=>w.includes('không ghi phần')).length,2);
+ const own=convertWordExam([section,...q,p('Đáp án: C'),p('BẢNG ĐÁP ÁN PHẦN I'),table('A'),table('B')]);
+ assert.match(own.tex,/\\True Ba/);assert.match(own.warnings.join('\n'),/mâu thuẫn/);
+});
+
+test('numeric Word Equation answers survive both line and table, nonnumeric ones warn',()=>{
+ const q=p('Câu 1. [SA] Tính.');
+ const value={p:[{text:'Đáp án: '},{math:'−1,5'}]};
+ const r=convertWordExam([q,value]);
+ assert.match(r.tex,/\\shortans\[oly\]\{-1,5\}/);
+ const table={table:[[[[{text:'Câu'}]],[[{text:'1'}]]],[[[{text:'Đáp án'}]],[[{math:'10'}]]]]};
+ assert.match(convertWordExam([q,p('BẢNG ĐÁP ÁN'),table]).tex,/\\shortans\[oly\]\{10\}/);
+ const other=convertWordExam([q,{p:[{text:'Đáp án: '},{math:t`\frac{1}{2}`}]}]);
+ assert.doesNotMatch(other.tex,/¤|\\shortans/);assert.match(other.warnings.join('\n'),/chứa công thức/);
+});
+
+test('matching rejects the entire key rather than discarding an invalid pair',()=>{
+ const q=['Câu 1. [MATCH] Ghép nối.','Cột A:','1. Cây','2. Trời','Cột B:','A. Lam','B. Lục'].map(p);
+ const r=convertWordExam([...q,p('Đáp án: 1-B, 2-A, 3-?')]);
+ assert.doesNotMatch(r.tex,/\\match|\\with/);
+ assert.match(r.warnings.join('\n'),/không tự đoán/);
+});

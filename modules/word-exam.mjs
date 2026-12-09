@@ -146,13 +146,28 @@ function splitInlineChoices(p){
  const marks=[...s.matchAll(/(?:^| {2,})(\*?)[A-D][.)](?=[ \t])/g)];
  return marks.length<2?[{p}]:marks.map((m,i)=>({p:cut(p,m.index,marks[i+1]?.index)}));
 }
+function answerRuns(runs){
+ if(runs.some(x=>x.image))return {value:'',invalid:true};
+ const value=runs.map(x=>x.text??x.math??'').join('').trim().replace(/−/g,'-');
+ if(runs.some(x=>x.math)&&!/^-?\d+(?:[.,]\d+)?$/.test(value))return {value:'',invalid:true};
+ return {value,invalid:false};
+}
+function rememberAnswer(keys,k,{value,invalid}){
+ if(!value&&!invalid)return;
+ if(!keys.has(k))keys.set(k,{values:new Map(),invalid:false});
+ const entry=keys.get(k);
+ if(value)entry.values.set(fold(value),value);
+ if(invalid)entry.invalid=true;
+}
 function answerTable(table,keys,section){
  const text=table.map(row=>row.map(cell=>cell.map(plain).join(' ').trim()));
- const numeric=s=>/^\d+(?:\.\d+)?$/.test(s);
- const put=(id,value)=>{if(numeric(id)&&value)keys.set((section||'')+':'+id,value)};
+ const put=(id,cell)=>{
+  if(!/^\d+(?:\.\d+)?$/.test(id))return;
+  rememberAnswer(keys,section+':'+id,answerRuns((cell??[]).flatMap((p,i)=>i?[{text:' '},...p]:p)));
+ };
  if(text[0]?.length>=2&&fold(text[0][0])==='cau'&&fold(text[1]?.[0]??'')==='dap an')
-  text[0].slice(1).forEach((n,i)=>put(n,text[1][i+1]));
- else for(const row of text)if(row.length===2)put(row[0],row[1]);
+  text[0].slice(1).forEach((n,i)=>put(n,table[1]?.[i+1]));
+ else text.forEach((row,i)=>{if(row.length===2)put(row[0],table[i][1])});
 }
 function lineMarker(k){
  const m=fold(k).match(/^(loi giai(?: chi tiet)?|huong dan giai|dap an|dap so)\s*[:：]/);
@@ -171,9 +186,10 @@ function parseMatch(q,block,answer,note){
   else if(b.p&&col==='b'&&r)right.push([r[1],withTrim(parts(cut(b.p,plain(b.p).indexOf(s)+r[0].length)))]);
   else before.push(b);
  }
- const pairs=[...(answer??'').toUpperCase().matchAll(/\b(\d{1,2})\s*[-–:=]\s*([A-Z])\b/g)];
- const aToB=new Map(pairs.map(m=>[m[1],m[2]]));
- if(left.length<1||left.length>10||right.length<left.length||pairs.length!==left.length||
+ const tokens=(answer??'').toUpperCase().trim().split(/[,;]/);
+ const pairs=tokens.map(x=>/^\s*(\d{1,2})\s*[-–:=]\s*([A-Z])\s*$/.exec(x));
+ const aToB=new Map(pairs.filter(Boolean).map(m=>[m[1],m[2]]));
+ if(left.length<1||left.length>10||right.length<left.length||pairs.length!==left.length||pairs.some(x=>!x)||
     new Set(left.map(x=>x[0])).size!==left.length||new Set(right.map(x=>x[0])).size!==right.length||
     new Set(aToB.values()).size!==left.length||!left.every(([a])=>right.some(([b])=>aToB.get(a)===b))){
    note('Ghép nối chưa đủ hai cột hoặc khóa 1-B, 2-A; giữ nguyên nội dung để chỉnh, không tự đoán.');return body(block);
@@ -199,7 +215,7 @@ export function convertWordExam(blocks,notes=[]){
    if(block.table)answerTable(block.table,keys,keySection);
    else {
     const a=s.match(/^(\d+(?:\.\d+)?)\s*[:.)]\s*(.+)$/);
-    if(a)keys.set(keySection+':'+a[1],a[2]);
+    if(a)rememberAnswer(keys,keySection+':'+a[1],answerRuns(cut(p,plain(p).indexOf(s)+a[0].length-a[2].length)));
    }
    continue;
   }
@@ -231,29 +247,52 @@ export function convertWordExam(blocks,notes=[]){
  }
  if(guide)warnings.push('Thiếu [HẾT HƯỚNG DẪN]; phần sau [HƯỚNG DẪN] không được nhập.');
  if(!seenCount)throw Error('Không tìm được câu hỏi. Gõ “Câu 1.” hoặc “Câu 1:” ở đầu dòng theo mẫu Word.');
+ const ids=new Map(),scopedIds=new Map();
+ function indexQuestion(q){
+  if(q.children.length){q.children.forEach(indexQuestion);return}
+  const scoped=(q.sec??'')+':'+q.id;
+  ids.set(q.id,(ids.get(q.id)??0)+1);scopedIds.set(scoped,(scopedIds.get(scoped)??0)+1);
+ }
+ sections.forEach(s=>s.questions.forEach(indexQuestion));
  function render(q,env='ex'){
-  const note=msg=>warnings.push('Câu '+(q.id||'chùm')+': '+msg);
+  const note=msg=>warnings.push((q.sec?'Phần '+q.sec.toUpperCase()+' · ':'')+'Câu '+(q.id||'chùm')+': '+msg);
   if(q.children.length){
    counts.GROUP++;
    if(q.id&&q.children.some((x,i)=>x.id.includes('.')&&x.id!==q.id+'.'+(i+1)))note('Số câu con không liên tiếp; giữ thứ tự trong Word.');
    return [t`\begin{ex}`,t`\sochc{`+q.children.length+'}',body(q.blocks),...q.children.map(x=>render(x,'chc')),t`\end{ex}`].filter(Boolean).join('\n');
   }
-  let answer=null,solution=false;
+  let solution=false;const localKeys=new Map();
   const solutionBlocks=[],content=[];
   for(const b of q.blocks){
    const line=plain(b.p??[]),start=line.search(/\S/),m=lineMarker(line.trimStart());
    if(m&&m.type==='answer'){
-    answer=plain(cut(b.p,start+m.n)).trim();continue;
+    rememberAnswer(localKeys,'answer',answerRuns(cut(b.p,start+m.n)));continue;
    }
    if(m&&m.type==='solution'){solution=true;solutionBlocks.push({p:cut(b.p,start+m.n)});continue}
    (solution?solutionBlocks:content).push(b);
   }
-  const key=keys.get((q.sec??'')+':'+q.id)??keys.get(':'+q.id);
+  function single(entry,where){
+   if(!entry)return null;
+   if(entry.values.size>1){note(where+' có khóa mâu thuẫn: '+[...entry.values.values()].join(' / ')+'. Không tự chọn.');return null}
+   if(entry.invalid){note(where+' chứa công thức hoặc ảnh chưa thể dùng làm đáp án.');return null}
+   return entry.values.values().next().value??null;
+  }
+  const local=localKeys.get('answer'), scoped=(q.sec??'')+':'+q.id;
+  const scopedKey=q.sec?keys.get(scoped):null,generic=keys.get(':'+q.id);
+  let key=null;
+  if(scopedKey){
+   if(scopedIds.get(scoped)>1)note('Số câu lặp trong phần này; không gán khóa theo bảng.');
+   else key=single(scopedKey,'Bảng đáp án');
+  }else if(generic){
+   if(ids.get(q.id)>1)note('Bảng đáp án không ghi phần và số câu bị trùng; không gán khóa theo bảng.');
+   else key=single(generic,'Bảng đáp án');
+  }
+  let answer=single(local,'Các dòng đáp án trong câu');
   if(answer&&key&&fold(answer)!==fold(key))note('Đáp án trong câu khác bảng đáp án; ưu tiên dòng trong câu.');
-  answer??=key;
+  if(!local)answer=key;
   const shape=r=>content.filter(b=>b.p&&r.test(plain(b.p))).map(b=>plain(b.p).match(r)[2]).join('');
   const mcShape=shape(mcChoice),tfShape=shape(tfChoice);
-  const kind=q.flavor||(mcShape==='ABCD'?'MC':q.sec==='iv'?'TL':tfShape==='abcd'?'TF':modeByPart[q.sec]||(answer?'SA':'TL'));
+  const kind=q.flavor||(mcShape==='ABCD'?'MC':q.sec==='iv'?'TL':tfShape==='abcd'?'TF':modeByPart[q.sec]||((answer||local||scopedKey||generic)?'SA':'TL'));
   counts[kind]=(counts[kind]??0)+1;
   let statement=body(content);
   if(kind==='MC'||kind==='TF'){

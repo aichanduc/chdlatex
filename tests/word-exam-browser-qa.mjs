@@ -12,6 +12,12 @@ try{
  const paragraphs=['Câu 1. [MATCH] Ghép nối thử.','Cột A:','1. Cây','2. Trời','Cột B:','A. Xanh lam','B. Xanh lá','C. Đỏ','Đáp án: 1-B, 2-A','Lời giải: Lời giải ghép nối.'];
  const doc=join(dir,'match.docx');
  await writeFile(doc,new Uint8Array(await zip({'word/document.xml':`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.map(s=>`<w:p><w:r><w:t>${s}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`}).arrayBuffer()));
+ const answers=join(dir,'answer-integrity.docx');
+ const w=s=>`<w:p><w:r><w:t>${s}</w:t></w:r></w:p>`;
+ const num='<w:p><w:r><w:t xml:space="preserve">Đáp án: </w:t></w:r><m:oMath><m:r><m:t>−1,5</m:t></m:r></m:oMath></w:p>';
+ const pre=['PHẦN I. Thử','Câu 1. [MC] Chọn.','A. Một','B. Hai','C. Ba','D. Bốn','PHẦN III. Đáp số','Câu 2. [SA] Tính.'].map(w).join('');
+ const post=['BẢNG ĐÁP ÁN PHẦN I','1: A','1: B'].map(w).join('');
+ await writeFile(answers,new Uint8Array(await zip({'word/document.xml':`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>${pre}${num}${post}</w:body></w:document>`}).arrayBuffer()));
  const starter=join(dir,'starter.docx');
  await writeFile(starter,new Uint8Array(await zip(starterWordParts()).arrayBuffer()));
  const p=await b.newPage(), errors=[], external=[];
@@ -37,6 +43,10 @@ try{
   return {status:status[1],text:execFileSync('pdftotext',[output,'-'],{encoding:'utf8'})};
  }
  const go=async hash=>{await p.evaluate(h=>location.hash=h,hash);await p.waitForSelector('#'+hash,{visible:true});};
+ const resolved=await file(answers);
+ assert.doesNotMatch(resolved,/\\True|¤/);
+ assert.match(resolved,/\\shortans\[oly\]\{-1,5\}/);
+ assert.match(await p.$eval('#wordExamWarnings',e=>e.textContent),/mâu thuẫn: A \/ B/);
  assert.match(await file(starter),/\\sochc\{2\}/);
  await p.waitForFunction(()=>document.querySelector('#wordExamWarnings').children.length===0);
  assert.match(await file(doc),/\\match[\s\S]+\\with/);
@@ -67,6 +77,11 @@ try{
    await go('editor');await p.select('#examMode','dethi');
    const real=await compile('template-ex-test');
    assert.match(real.status,/Gói: ex_test/);assert.doesNotMatch(real.text,/Hoành độ đỉnh/);
+   await go('word-exam');await file(doc);await p.click('#wordExamOpen');await p.waitForSelector('#editor',{visible:true});
+   await p.select('#examMode','dethi');const md=await compile('match-real-de');
+   assert.match(md.status,/Gói: ex_test/);assert.doesNotMatch(md.text,/Lời giải ghép nối/);
+   await p.select('#examMode','loigiai');const ml=await compile('match-real-loigiai');
+   assert.match(ml.status,/Gói: ex_test/);assert.match(ml.text,/Lời giải ghép nối/);
   }
  }
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
