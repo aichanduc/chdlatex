@@ -1,4 +1,4 @@
-import {looksLikeMarkdown,proseToTex} from './paste-tex.mjs?v=0.7.8';
+import {looksLikeMarkdown,proseToTex,maskFencedCode} from './paste-tex.mjs?v=0.7.9';
 // Shape standalone snippets into compile-time LaTeX without changing the editor.
 // This is a small lexical helper, not macro expansion or a TeX parser.
 const htmlNewlines = source => source.split('\n').length;
@@ -292,8 +292,9 @@ export function prepareLatex(source,{packages,profile="auto",solutions=false,use
   if(typeof source!=='string')throw new TypeError('Mã LaTeX phải là văn bản.');
   const mask=lexical(source);
   const initial=markers(mask);
-  if(!initial.docClass&&initial.beginAt<0&&initial.endAt<0&&source.trim()&&
-     (profile==='prose'||(profile==='auto'&&looksLikeMarkdown(source)))){
+  const wantsProse=profile==='prose'||(profile==='auto'&&looksLikeMarkdown(source));
+  const proseMarkers=wantsProse&&/(?:`{3}|~{3})/.test(source)?markers(lexical(maskFencedCode(source))):initial;
+  if(wantsProse&&!proseMarkers.docClass&&proseMarkers.beginAt<0&&proseMarkers.endAt<0&&source.trim()){
     const normalized=proseToTex(source);
     const compiled=prepareLatex(normalized,{packages,profile:'latex',solutions,useFourier,examMode});
     return {...compiled,mode:'prose'};

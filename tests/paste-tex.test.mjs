@@ -19,7 +19,7 @@ test('supports heading, bullets, inline/display formulas and list start',()=>{
  const r=prepareLatex(s);
  assert.equal(r.mode,'prose');
  assert.ok(r.source.includes(t`\subsubsection*{Tóm tắt}`));
- assert.ok(r.source.includes(t`\begin{itemize} \item Công thức $x^2$ và \[\frac{1}{2}\] \end{itemize}`));
+ assert.match(r.source,/\\begin\{itemize\} \\item Công thức \$x\^2\$ và \\\[\\frac\{1\}\{2\}\\\]\s+\\end\{itemize\}/);
  assert.ok(r.source.includes(t`\setcounter{enumi}{2}`));
 });
 test('does not guess Markdown when actual TeX is entered, and manual modes work',()=>{
@@ -62,4 +62,28 @@ test('native TeX, explicit unmatched markers and plain percentages are unchanged
  const r=prepareLatex('## Ghi chú\n'+t`\[`+'\n85%',{profile:'prose'});
  assert.ok(r.source.includes(t`\textbackslash{}[`));
  assert.ok(r.source.includes(t`85\%`));
+});
+
+test('AI response compiles fenced formulas and preserves a numbered item around them',()=>{
+ const s=['## Đáp án','1. **Bước đầu.**','','   ```latex',t`   \frac{9}{3}=3`,'   ```','','2. **Kết luận.**','~~~math','u^2=81','~~~'].join('\n');
+ for(const profile of ['auto','prose']){
+  const r=prepareLatex(s,{profile});
+  assert.equal(r.mode,'prose');
+  assert.ok(r.source.includes(t`\frac{9}{3}=3`));
+  assert.match(r.source,/\\\[\nu\^2=81\n\\\]/);
+  assert.equal(r.source.match(/\\begin\{enumerate\}/g).length,1);
+  assert.ok(r.source.indexOf(t`\frac`)<r.source.indexOf(t`\item \textbf{Kết luận.}`));
+  for(let n=1;n<=11;n++)assert.equal(r.toOriginalLine(r.toEffectiveLine(n)),n);
+ }
+});
+
+test('fences with wrapped formulas, equations and nonmath code are distinguished',()=>{
+ const s=['**Ví dụ**','```tex',t`\[`,t`\sqrt{16}=4`,t`\]`,'```','```latex',t`\begin{equation}`,t`x=55`,t`\end{equation}`,'```','```python','print("x_1%")','```','```latex',t`\documentclass{article}`,t`\begin{document}literal\end{document}`,'```'].join('\n');
+ const r=prepareLatex(s);
+ assert.equal(r.mode,'prose');
+ assert.ok(r.source.includes(t`\sqrt{16}=4`));
+ assert.ok(r.source.includes(t`\begin{equation}`));
+ assert.ok(r.source.includes(t`print("x\_1\%")`));
+ assert.ok(r.source.includes(t`\textbackslash{}documentclass`));
+ assert.equal(r.source.match(/\\documentclass/g).length,1);
 });

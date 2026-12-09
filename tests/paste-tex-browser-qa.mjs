@@ -69,6 +69,21 @@ Kết luận.`;
   assert.doesNotMatch(result,/\*\*|begin|aligned|\$\$/);
   assert.equal(await get(),worked);
  }
+ const ai=['## Giải phương trình','1. **Rút gọn.**','','   ```latex',
+  String.raw`   \frac{81}{9}=9`,'   ```','','2. **Kết luận.**','```math','u^2=81','```',
+  '```python','print("x_1%")','```','```tex',String.raw`\documentclass{article}`,'```'].join('\n');
+ for(const profile of ['auto','prose']){
+  await p.select('#latexProfile',profile);
+  await enter(ai);
+  const result=await compile('ai-'+profile);
+  assert.match(result,/Rút gọn/);
+  assert.match(result,/2\.\s*Kết luận/);
+  assert.match(result,/81/);
+  assert.match(result,/print\("x_1%"\)/);
+  assert.match(result,/documentclass/);
+  assert.doesNotMatch(result,/frac|\`\`\`/);
+  assert.equal(await get(),ai);
+ }
  await p.select('#latexProfile','auto');
  await enter(String.raw`\begin{tikzpicture}\draw (0,0)--(1,0) node {TikZ};\end{tikzpicture}`);
  assert.match(await compile('tikz'),/TikZ/);

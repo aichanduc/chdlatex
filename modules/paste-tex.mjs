@@ -33,18 +33,72 @@ function inline(s,{strong=true}={}){
  return out+escapeText(s.slice(last));
 }
 
-// Recognize only closed display blocks with delimiters on their own lines.
-// Preserve math bytes inside the block and the line map for SyncTeX/errors.
-function displayBlocks(lines){
- const spans=new Map();
- let start=-1, close='';
+// Recognize code fences before looking for TeX document markers.
+function codeFences(lines){
+ const spans=new Map();let open=null;
  for(let i=0;i<lines.length;i++){
+  const m=/^[ \t]*(`{3,}|~{3,})[ \t]*([^\r\n]*?)\s*$/.exec(lines[i]);
+  if(!m)continue;
+  if(!open)open={start:i,char:m[1][0],size:m[1].length,lang:m[2].toLowerCase()};
+  else if(m[1][0]===open.char&&m[1].length>=open.size&&!m[2]){
+   spans.set(open.start,{end:i,lang:open.lang,closed:true});open=null;
+  }
+ }
+ if(open)spans.set(open.start,{end:lines.length-1,lang:open.lang,closed:false});
+ return spans;
+}
+export function maskFencedCode(source){
+ const lines=source.split('\n');
+ for(const [start,{end}] of codeFences(lines))
+  for(let i=start;i<=end;i++)lines[i]=lines[i].replace(/[^\r]/g,' ');
+ return lines.join('\n');
+}
+const topMath=/^\\begin\{((?:equation|align|gather|multline|flalign)\*?)\}/;
+const mathOnly=/^\\begin\{(aligned|gathered|cases|[pbBvV]?matrix|split)\}/;
+const nonMath=/\\(?:documentclass|documentstyle|usepackage|RequirePackage|input|include|includegraphics|def|newcommand|renewcommand|catcode|write|openout|csname)\b|\\(?:begin|end)\{(?!(?:(?:equation|align|gather|multline|flalign)\*?|aligned|gathered|cases|[pbBvV]?matrix|split|array)\})/;
+function fencedMath(lines,lang){
+ if(!['math','latex','tex'].includes(lang))return null;
+ let lo=0,hi=lines.length-1;
+ while(lo<=hi&&!lines[lo].trim())lo++;
+ while(hi>=lo&&!lines[hi].trim())hi--;
+ if(lo>hi)return null;
+ const body=lines.slice(lo,hi+1), joined=body.join('\n').trim();
+ if(nonMath.test(joined))return null;
+ const outer=topMath.exec(joined);
+ if(outer)return joined.endsWith(t`\end{`+outer[1]+'}')?{lines,prefix:'',suffix:''}:null;
+ const left=joined.startsWith(t`\[`)?t`\[`:joined.startsWith('$$')?'$$':joined.startsWith(t`\(`)?t`\(`:joined.startsWith('$')?'$':'';
+ const right=left===t`\[`?t`\]`:left===t`\(`?t`\)`:left;
+ if(left){
+  if(joined.length<=left.length+right.length||!joined.endsWith(right))return null;
+  const interior=joined.slice(left.length,-right.length);
+  if(/(?<!\\)\$|\\[\[\]()]/.test(interior))return null;
+  body[0]=body[0].trimStart().slice(left.length);
+  body[body.length-1]=body.at(-1).trimEnd().slice(0,-right.length);
+ }else{
+  if(/(?<!\\)\$/.test(joined))return null;
+  if(lang!=='math'&&!mathOnly.test(joined)&&!/[=^_]|\\(?:d?frac|tfrac|sqrt|sum|int|lim|sin|cos|tan|log|alpha|beta|pi|infty|vec|hat|cdot|leq|geq)\b/.test(joined))return null;
+ }
+ // TeX forbids blank paragraphs inside math. A comment preserves the line map.
+ return {lines:[...lines.slice(0,lo),...body,...lines.slice(hi+1)].map(x=>x.trim()?x:'%'),prefix:t`\[`,suffix:t`\]`};
+}
+function literalCode(line){
+ const indent=/^[ \t]*/.exec(line)[0];
+ return t`\noindent\texttt{\strut `+Array.from(indent,c=>t`\ `.repeat(c==='\t'?4:1)).join('')+escapeText(line.slice(indent.length))+t`}\par`;
+}
+function displayBlocks(lines,fences){
+ const spans=new Map();
+ let start=-1, close='',native=false;
+ for(let i=0;i<lines.length;i++){
+  if(fences.has(i)){start=-1;close='';i=fences.get(i).end;continue}
   const token=spaces(lines[i]).trim();
   if(start>=0&&token===close){
-   if(i>start+1)spans.set(start,i);
+   if(i>start+1)spans.set(start,{end:i,native});
    start=-1;close='';
-  }else if(token===t`\[`||token==='$$'){
-   start=i;close=token==='$$'?'$$':t`\]`;
+  }else{
+   const outer=topMath.exec(token);
+   if(token===t`\[`||token==='$$'||(outer&&outer[0]===token)){
+    start=i;native=!!outer;close=outer?t`\end{`+outer[1]+'}':token==='$$'?'$$':t`\]`;
+   }
   }
  }
  return spans;
@@ -52,35 +106,45 @@ function displayBlocks(lines){
 
 export function looksLikeMarkdown(source){
  let signal=false, extra=false;
- const lines=source.split('\n'),spans=displayBlocks(lines);
+ const lines=source.split('\n'),fences=codeFences(lines),spans=displayBlocks(lines,fences);
  for(let i=0;i<lines.length;i++){
-  if(spans.has(i)){i=spans.get(i);continue}
+  if(fences.has(i)){const f=fences.get(i);extra||=f.closed;i=f.end;continue}
+  if(spans.has(i)){i=spans.get(i).end;continue}
   const clean=spaces(lines[i]);
-  // Recognize visible formatting only outside a math/code span. Do not
-  // reinterpret TeX content just because it contains an asterisk or number.
   const raw=clean.replace(inlineTokens,(m)=>m==='**'?m:' ');
   if(/\\[a-zA-Z@]+|^\s*%/.test(raw))return false;
-  if(headingRE.test(raw)||/^ {0,3}(?:\d{1,4}[.)]|[-+*])[ \t]+\S/.test(raw))signal=true;
+  if(headingRE.test(raw)||listRE.test(raw))signal=true;
   if(/\*\*[^*]+\*\*/.test(raw)||/^`[^\n]+`$/.test(clean.trim()))extra=true;
  }
- return extra || (signal&&/^(?: {0,3}#{1,6}[ \t]+| {0,3}(?:\d{1,4}[.)]|[-+*])[ \t]+).+/m.test(source));
+ return extra||signal;
 }
 
 export function proseToTex(source){
- const lines=source.split('\n'),spans=displayBlocks(lines);
+ const lines=source.split('\n'),fences=codeFences(lines),spans=displayBlocks(lines,fences);
  const out=[];
  let list=null;
  const close=()=>{
   if(list){out[out.length-1]+=t` \end{`+list+'}';list=null}
  };
  for(let i=0;i<lines.length;i++){
-  if(spans.has(i)){
-   close();
-   const end=spans.get(i);
-   out.push(t`\[`);
-   for(let j=i+1;j<end;j++)out.push(lines[j]);
-   out.push(t`\]`);
-   i=end;continue;
+  if(fences.has(i)||spans.has(i)){
+   // An indented formula belongs to its current list item.
+   if(!/^(?: {2,}|\t)/.test(lines[i]))close();
+   if(fences.has(i)){
+    const f=fences.get(i),body=lines.slice(i+1,f.end+(f.closed?0:1));
+    const math=f.closed?fencedMath(body,f.lang):null;
+    out.push(math?math.prefix:t`\par\smallskip`);
+    for(const line of math?.lines??body)out.push(math?line:literalCode(line));
+    if(f.closed)out.push(math?(math.suffix||''):t`\smallskip`);
+    i=f.end;
+   }else{
+    const {end,native}=spans.get(i);
+    out.push(native?lines[i]:t`\[`);
+    for(let j=i+1;j<end;j++)out.push(lines[j].trim()?lines[j]:'%');
+    out.push(native?lines[end]:t`\]`);
+    i=end;
+   }
+   continue;
   }
   const line=spaces(lines[i]),item=listRE.exec(line);
   if(item){
@@ -92,6 +156,11 @@ export function proseToTex(source){
     if(start>1)prefix+=t`\setcounter{enumi}{`+(start-1)+'} ';
    }
    out.push(prefix+t`\item `+inline(item[3]));
+  }else if(list&&/^\s*$/.test(line)){
+   // Keep a list open across Markdown blank lines, but retain their line map.
+   out.push('');
+  }else if(list&&/^(?: {2,}|\t)/.test(line)){
+   out.push(inline(line));
   }else{
    close();
    const h=headingRE.exec(line);
