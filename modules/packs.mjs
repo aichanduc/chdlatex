@@ -43,7 +43,7 @@ export function packageDependencies(source) {
   const dependencies = new Set();
   for (const match of visibleLatex(source).matchAll(/\\(?:usepackage|RequirePackage)\s*(?:\[[^\]]*\]\s*)?\{([^{}]+)\}/g)) {
     for (const name of match[1].split(',').map(x => x.trim())) {
-      if (/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name)) dependencies.add(name);
+      if (/^(?:\.\/)?[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(name)) dependencies.add(name);
     }
   }
   return [...dependencies];

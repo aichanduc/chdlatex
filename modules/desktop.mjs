@@ -1,6 +1,6 @@
 // Explicit, manual export. No HTTP calls, localhost bridge, shell launcher,
 // nor an executable in the ZIP. The user decides where to run their own TeX.
-import {fileEntries, mergePackageFiles} from './packs.mjs';
+import {fileEntries, mergePackageFiles, packageDependencies} from './packs.mjs?v=0.8.4';
 import {LIMIT, pathOK, zip} from './project.mjs';
 
 export const DESKTOP_ENGINES = Object.freeze(['pdflatex', 'xelatex', 'lualatex']);
@@ -11,7 +11,23 @@ const quote = s => "'" + s.replaceAll("'", "'\"'\"'") + "'";
 const pathAllowed = p => pathOK(p) && p.split('/').every(s => !s.startsWith('.') &&
   !(/[<>|?*"]/.test(s) || /[. ]$/.test(s) || /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(s)));
 
-export function desktopInstructions(main, {engine='pdflatex', packIncluded=false}={}) {
+// Advisory for straightforward declarations only. The recipient's TeX
+// installation and macro-generated dependencies cannot be inspected here.
+export function inspectDesktopExamStyle(files,main){
+ const base=main.slice(0,main.lastIndexOf('/')+1),names=new Set();
+ for(const [path,value] of fileEntries(files)){
+  if(typeof value!=='string'||!/\.(?:tex|sty|cls)$/i.test(path))continue;
+  for(const dep of packageDependencies(value)){
+   const name=dep.replace(/^\.\//,'');
+   if(/(?:^|\/)ex_test$/.test(name))names.add(name+'.sty');
+  }
+ }
+ const included=[],external=[];
+ for(const dep of names)(Object.hasOwn(files,base+dep)?included:external).push(dep);
+ return {included:included.sort(),external:external.sort()};
+}
+
+export function desktopInstructions(main, {engine='pdflatex', packIncluded=false,exam={included:[],external:[]}}={}) {
   if (!pathAllowed(main) || !/\.tex$/i.test(main)) throw new Error('Tệp chính không hợp lệ.');
   if (!DESKTOP_ENGINES.includes(engine)) throw new Error('Chọn pdfLaTeX, XeLaTeX hoặc LuaLaTeX.');
   const slash = main.lastIndexOf('/');
@@ -24,7 +40,9 @@ export function desktopInstructions(main, {engine='pdflatex', packIncluded=false
     'Tệp chính: ' + main,
     'Bộ biên dịch theo lựa chọn: ' + engine,
     packIncluded ? 'Bản ZIP có kèm các tệp từ kho gói riêng khi cần; không chia sẻ lại nếu chưa có quyền.' :
-      'Bản ZIP chỉ có tệp của dự án, không tự đính kèm kho gói riêng.',
+      'Bản ZIP không tự đính kèm kho gói riêng.',
+    ...(exam.included.length?['Kèm trong ZIP (gói đề): '+exam.included.join(', ')]:[]),
+    ...(exam.external.length?['Cần có trên máy, ZIP không chứa: '+exam.external.join(', ')]:[]),
     '',
     '1. Giải nén vào một thư mục mới. Giữ nguyên cấu trúc thư mục.',
     '2. Cài và kiểm tra bộ TeX và các gói cần thiết (MacTeX trên macOS, TeX Live hoặc MiKTeX tùy hệ điều hành).',
@@ -42,7 +60,7 @@ export function desktopInstructions(main, {engine='pdflatex', packIncluded=false
   ].join('\n');
 }
 
-export function exportDesktopProject(project, main, {packageFiles, engine='pdflatex'}={}) {
+export function exportDesktopProject(project, main, {packageFiles, engine='pdflatex', personalIncluded=false}={}) {
   const projectEntries = fileEntries(project);
   if (!projectEntries.some(([path])=>path===main)) throw new Error('Không tìm thấy tệp chính trong dự án.');
   const files = mergePackageFiles(project, packageFiles, main);
@@ -70,7 +88,7 @@ export function exportDesktopProject(project, main, {packageFiles, engine='pdfla
   for (let suffix=2;seen.has(guidePath.toLowerCase())||dirs.has(guidePath.toLowerCase());suffix++) {
     guidePath=title.replace('.txt','-'+suffix+'.txt');
   }
-  const instructions=desktopInstructions(main,{engine,packIncluded:fileEntries(packageFiles).length>0});
+  const instructions=desktopInstructions(main,{engine,packIncluded:personalIncluded,exam:inspectDesktopExamStyle(files,main)});
   files[guidePath]=instructions;
   return {bytes:zip(files), filename:'ChdTex-du-an-TeX-tren-may.zip', instructions};
 }

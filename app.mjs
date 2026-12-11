@@ -4,7 +4,7 @@ import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.8.3';
 import {prepareLatex,rewriteExamMode,upgradeDemoExam,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.8.1';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.8.0';
-import {packageDependencies,mergePackageFiles,withCommonStylePaths} from './modules/packs.mjs?v=0.7.6';
+import {packageDependencies,mergePackageFiles,withCommonStylePaths} from './modules/packs.mjs?v=0.8.4';
 import {findText,countText} from './modules/editor-find.mjs';
 import {mountWorkspaceSplit} from './modules/workspace-split.mjs';
 import {recipeGroups,recipes,buildMathRecipe} from './modules/math-recipes.mjs';
@@ -82,7 +82,7 @@ const standardReady=fetch(new URL('./packages/tkz-linknodes.sty',import.meta.url
 }).catch(()=>{ });
 function currentPackages(){return withCommonStylePaths(files,builtins,pack,main)}
 function inferPackageNames(packages){return Object.entries(packages).filter(([,v])=>v!==tabCompat).map(([k])=>k)}
-function prepareCurrent(requireOriginalExam=false){return prepareLatex(files[main],{requireOriginalExam,packages:inferPackageNames(mergePackageFiles(files,currentPackages(),main)),profile:$('latexProfile').value,examMode:$('examMode').value,useFourier:$('main3Font').checked})}
+function prepareCurrent(requireOriginalExam=false,packageFiles=currentPackages()){return prepareLatex(files[main],{requireOriginalExam,packages:inferPackageNames(mergePackageFiles(files,packageFiles,main)),profile:$('latexProfile').value,examMode:$('examMode').value,useFourier:$('main3Font').checked})}
 function compileFiles(prepared){
  const mode=$('examMode').value;
  const fs={...files,[main]:prepared.source};
@@ -431,9 +431,44 @@ async function showSync(useLine){if(!syncResult?.syncTeX||pdfRevision!==revision
  await openPdfSync({...syncResult,focus});
 }
 $('syncOpen').onclick=()=>showSync(false).catch(e=>toast(e.message));$('syncLine').onclick=()=>showSync(true).catch(e=>toast(e.message));
-$('desktopExport').onclick=()=>$('desktopDialog').showModal();
-$('goDesktop').onclick=async()=>{try{await standardReady;const {exportDesktopProject}=await import('./modules/desktop.mjs');const prepared=prepareCurrent(true);if(prepared.missingPackages?.includes('ex_test')&&!confirm(examRequired+' Tiếp tục tải ZIP?'))return;const r=exportDesktopProject(compileFiles(prepared),main,{engine:$('desktopEngine').value,packageFiles:$('desktopPack').checked?currentPackages():withCommonStylePaths({},builtins,{},main)});
- download(r.bytes,r.filename);$('desktopDialog').close();}catch(e){toast(e.message)}};
+const desktopModule=()=>import('./modules/desktop.mjs?v=0.8.4');
+function makeDesktopInventory(){
+ const standard=withCommonStylePaths(files,builtins,{},main);
+ const selected=$('desktopPack').checked?currentPackages():standard;
+ const project=compileFiles(prepareCurrent(true,selected));
+ const inventory=mergePackageFiles(project,selected,main);
+ const defaultInventory=mergePackageFiles(project,standard,main);
+ const personal=Object.keys(inventory).filter(path=>inventory[path]!==defaultInventory[path]).sort();
+ return {project,selected,inventory,personal};
+}
+function renderDesktopInventory(d,state){
+ const {included,external}=d.inspectDesktopExamStyle(state.inventory,main);
+ const caption=$('desktopNeeds');
+ caption.textContent=[included.length?'Kèm trong ZIP: '+included.join(', '):'',external.length?'Cần có trên máy (không kèm trong ZIP): '+external.join(', '):''].filter(Boolean).join(' · ')||'Không phát hiện khai báo ex_test trực tiếp.';
+ const list=$('desktopFiles');
+ list.replaceChildren(...Object.keys(state.inventory).sort().map(name=>text('li',name+(state.personal.includes(name)?' (kho cá nhân)':''))));
+ $('desktopPersonalInfo').textContent=state.personal.length?'Có '+state.personal.length+' mục từ kho cá nhân trong ZIP. Kiểm tra tên tệp trước khi chia sẻ.':'Không kèm tệp từ kho cá nhân.';
+ return external;
+}
+async function refreshDesktopInventory(){
+ try{
+  await Promise.all([ready,standardReady]);
+  const d=await desktopModule();
+  renderDesktopInventory(d,makeDesktopInventory());
+  $('goDesktop').disabled=false;
+ }catch(e){$('desktopNeeds').textContent=e.message;$('goDesktop').disabled=true;}
+}
+$('desktopExport').onclick=()=>{
+ $('goDesktop').disabled=true;$('desktopPack').checked=false;$('desktopDialog').showModal();void refreshDesktopInventory();
+};
+$('desktopPack').onchange=()=>void refreshDesktopInventory();
+$('goDesktop').onclick=async()=>{try{
+ await Promise.all([ready,standardReady]);const d=await desktopModule(), state=makeDesktopInventory();
+ const external=renderDesktopInventory(d,state);
+ if(external.length&&!confirm('ZIP không kèm '+external.join(', ')+'. Máy nhận phải có đúng gói mới biên dịch được. Tiếp tục tải ZIP?'))return;
+ const r=d.exportDesktopProject(state.project,main,{engine:$('desktopEngine').value,packageFiles:state.selected,personalIncluded:state.personal.length>0});
+ download(r.bytes,r.filename);$('desktopDialog').close();
+}catch(e){toast(e.message)}};
 
 const dataSize=x=>typeof x==='string'?enc.encode(x).length:x.byteLength;
 const byteName=x=>x>1048576?(x/1048576).toFixed(1)+' MB':Math.max(1,Math.ceil(x/1024))+' KB';
@@ -606,4 +641,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.3').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.4').catch(()=>{});
