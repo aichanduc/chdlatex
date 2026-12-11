@@ -1,6 +1,6 @@
 import {mountSidebar} from './modules/sidebar.mjs?v=0.4.1';
 import {LIMIT,pathOK,isText,backup,restore,load,store,zip,unpack} from './modules/project.mjs';
-import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.7.3';
+import {sampleBody,snippets,lessons} from './modules/latex-library.mjs?v=0.8.3';
 import {prepareLatex,rewriteExamMode,upgradeDemoExam,MAIN3_EXAMPLE} from './modules/latex-input.mjs?v=0.8.1';
 import {readShelf,starters} from './modules/shelf.mjs?v=0.7.0';
 import {chdExam} from './modules/samples.mjs?v=0.8.0';
@@ -12,6 +12,9 @@ const $=id=>document.getElementById(id),source=$('source'),enc=new TextEncoder()
 const text=(tag,str,cls)=>{const n=document.createElement(tag);n.textContent=str;if(cls)n.className=cls;return n};
 const fileLabel='main.tex';
 let files=Object.assign(Object.create(null),{[fileLabel]:sampleBody}), main=fileLabel, active=main, pdfUrl='',pdfTitle='',saving,timer,compiling,abortController,revision=0,savedRevision=0,pdfRevision=-1,syncResult=null,errorLine=0,errorPath=null;
+const practiceKey='chdtex-practice-return-v1';
+let practiceReturn=null,openingPractice=false;
+try{practiceReturn=JSON.parse(localStorage.getItem(practiceKey))}catch{}
 const liveCompile=$('liveCompile'), liveKey='chdtex-live-compile-v1', liveDelay=650;
 let liveTimer, livePending=null, attemptedRevision=-1, autoRunning=false, composing=false;
 try{liveCompile.checked=localStorage.getItem(liveKey)!=='off'}catch{}
@@ -102,11 +105,26 @@ function updateSourceMode(){
  $('wrap').textContent=mode==='prose'?'Chuyển thành LaTeX':'Hiện mã đầy đủ';
  $('upgradeExam').hidden=mode!=='document'||!upgradeDemoExam(content);
 }
+function practiceTarget(){
+ const r=practiceReturn;
+ return r?.practice===main&&r.previous!==main&&Object.hasOwn(files,r.previous)&&typeof files[r.previous]==='string'?r:null;
+}
+function syncPracticeReturn(){
+ const r=practiceTarget(),button=$('practiceReturn');
+ button.hidden=!r;
+ if(r)button.title='Mở lại '+r.previous;
+}
+$('practiceReturn').onclick=()=>{
+ const r=practiceTarget();if(!r)return;
+ if(compiling){toast('Hãy đợi lần biên dịch hiện tại.');return}
+ main=r.previous;active=Object.hasOwn(files,r.active)?r.active:main;sync();edited();
+ toast('Đã quay lại '+main+'.');
+};
 function sync(){
  const fill=(el,names,choice)=>{el.replaceChildren(...names.map(x=>new Option(x,x)));el.value=choice};
  const names=Object.keys(files);fill($('activeFile'),names,active);fill($('mainFile'),names.filter(n=>/\.tex$/i.test(n)&&typeof files[n]==='string'),main);
  source.disabled=typeof files[active]!=='string';source.value=source.disabled?'[Tệp nhị phân đi kèm khi biên dịch]':files[active];
- $('remove').disabled=active===main;count();updateSourceMode();if(!$('findPanel').hidden)updateFind();
+ $('remove').disabled=active===main;count();updateSourceMode();syncPracticeReturn();if(!$('findPanel').hidden)updateFind();
 }
 function route(){
  let id=location.hash.slice(1);if(id==='studio')id='figures';if(!['editor','figures','tools','templates','packages','learn','ai','word-exam'].includes(id))id='editor';
@@ -506,12 +524,25 @@ const learn=$('learnList');
 for(const [title,description,code] of lessons){
  const card=box(title),row=text('div','','row');
  card.append(text('p',description),text('pre',code,'code-preview'),row);
- row.append(btn('Thử với PDF',async()=>{
-  await ready;
-  if(compiling){toast('Hãy đợi lần biên dịch hiện tại.');return}
-  if(stdChanged()&&!confirm('Mở ví dụ này trong tệp chính? Hãy sao lưu mã đang soạn nếu cần.'))return;
-  files[main]=code;active=main;sync();edited();location.hash='editor';await compileNow();
- }));learn.append(card);
+ const complete=prepareLatex(code,{profile:'auto'}).source;
+ const practiceFilename=title.startsWith('01')?'thuc-hanh-dao-ham.tex':'thuc-hanh-latex.tex';
+ const full=text('details',''), summary=text('summary','Xem mã .tex đầy đủ');
+ full.append(summary,text('pre',complete,'code-preview'));card.append(full);
+ row.append(btn('Mở bản thực hành & xem PDF',async()=>{
+  if(openingPractice)return;
+  openingPractice=true;
+  try{
+   await ready;
+   if(compiling){toast('Hãy đợi lần biên dịch hiện tại.');return}
+   const old=practiceTarget(),previous=old?.previous??main, previousActive=old?.active??active;
+   const actual=await openNewTex(complete,practiceFilename);
+   practiceReturn={practice:actual,previous,active:previousActive};
+   try{localStorage.setItem(practiceKey,JSON.stringify(practiceReturn))}catch{}
+   syncPracticeReturn();
+   await compileNow();
+  }catch(e){toast(e.message)}finally{openingPractice=false}
+ }),btn('Tải .tex đầy đủ',()=>download(complete,practiceFilename)));
+ learn.append(card);
 }
 let currentRecipe='',currentRecipeId;
 const recipeDrafts=new Map();
@@ -575,4 +606,4 @@ const ready=Promise.all([load('project'),load('pack'),load('shelf')]).then(([p,g
  if(Array.isArray(l)&&!shelf.length)shelf=l;
  updateSourceMode();route();
 }).catch(()=>setStatus('Không truy cập được kho lưu trên trình duyệt. Hãy sao lưu bằng JSON.','error'));
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.2').catch(()=>{});
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./offline.js?v=0.8.3').catch(()=>{});

@@ -236,13 +236,17 @@ Ghi lại các kích thước đo được.
 ];
 export const librarySnippets=Object.entries(snippets).map(([id,value])=>[id,...labels[id],value]);
 export const lessons=[
- ['01 · Công thức','Thử gõ ký hiệu. Đặt một dấu $ ở mỗi đầu để công thức nằm trong dòng chữ.',t`Diện tích hình vuông là $S=a^2$.`],
- ['02 · Chia mục','Dùng section để đặt tiêu đề. Dấu sao giúp tiêu đề không đánh số.',t`\section*{Định lí Pythagore}
+ ['01 · Từ công thức đến tệp .tex','Thử trong 3 phút: mở bài và nhìn PDF. $…$ đặt công thức trong câu; \\[…\\] tách công thức thành dòng riêng. Đổi −3x thành −6x, dự đoán đạo hàm rồi sửa −3 thành −6 ở dòng dưới và biên dịch lại. Mở “Xem mã .tex đầy đủ” để xem ChdTex thêm gì phía trên.',t`Xét hàm số $f(x)=x^3-3x$. Ta có
+\[
+  f'(x)=3x^2-3.
+\]`],
+ ['02 · Công thức','Thử gõ ký hiệu. Đặt một dấu $ ở mỗi đầu để công thức nằm trong dòng chữ.',t`Diện tích hình vuông là $S=a^2$.`],
+ ['03 · Chia mục','Dùng section để đặt tiêu đề. Dấu sao giúp tiêu đề không đánh số.',t`\section*{Định lí Pythagore}
 Trong tam giác vuông, ta có
 \[
   a^2+b^2=c^2.
 \]`],
- ['03 · Hình đầu tiên','Một lệnh TikZ đã đủ để vẽ. ChdTex thêm phần bao cần thiết ở lần biên dịch.',t`\draw[thick,teal] (0,0)--(2,0)--(1,1.7)--cycle;`]
+ ['04 · Hình đầu tiên','Một lệnh TikZ đã đủ để vẽ. ChdTex thêm phần bao cần thiết ở lần biên dịch.',t`\draw[thick,teal] (0,0)--(2,0)--(1,1.7)--cycle;`]
 ];
 export const recipeFields={
  fraction:[['Tử số','x^2+1'],['Mẫu số','x-2']],
